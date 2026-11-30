@@ -12,6 +12,9 @@ import type {
   EbpfHooksResponse,
   EbpfEventsResponse,
   BufferPoolSnapshot,
+  ChaosInjectionRequest,
+  ChaosEventRecord,
+  ChaosHistoryResponse,
 } from "./types";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
@@ -95,6 +98,18 @@ export async function getMemoryMatrix(signal?: AbortSignal): Promise<BufferPoolS
   return request<BufferPoolSnapshot>("/api/memory/matrix", { signal });
 }
 
+export async function injectChaos(req: ChaosInjectionRequest): Promise<ChaosEventRecord> {
+  return request<ChaosEventRecord>("/api/chaos/inject", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+}
+
+export async function getChaosHistory(): Promise<ChaosHistoryResponse> {
+  return request<ChaosHistoryResponse>("/api/chaos/history");
+}
+
 export type {
   DashboardMetrics,
   RuntimeWorker,
@@ -113,4 +128,8 @@ export type {
   EbpfEventsResponse,
   BufferPoolSnapshot,
   SlotSnapshot,
+  ChaosScenario,
+  ChaosInjectionRequest,
+  ChaosEventRecord,
+  ChaosHistoryResponse,
 } from './types';
