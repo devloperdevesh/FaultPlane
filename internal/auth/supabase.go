@@ -50,7 +50,7 @@ func NewSupabaseTokenVerifier(projectURL, anonKey string) *SupabaseTokenVerifier
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
 		return verifier
 	}
-	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname())) {
+	if parsed.Scheme != "https" && (parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname())) {
 		return verifier
 	}
 
@@ -89,7 +89,14 @@ func (v *SupabaseTokenVerifier) Verify(ctx context.Context, accessToken string) 
 	if err != nil {
 		return "", fmt.Errorf("%w: validate session", ErrAuthService)
 	}
-	defer response.Body.Close()
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
+	closeErr := response.Body.Close()
+	if readErr != nil || closeErr != nil {
+		return "", fmt.Errorf("%w: read validation response", ErrAuthService)
+	}
+	if len(body) > 1<<20 {
+		return "", ErrInvalidToken
+	}
 
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		return "", ErrInvalidToken
@@ -101,7 +108,7 @@ func (v *SupabaseTokenVerifier) Verify(ctx context.Context, accessToken string) 
 	var user struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&user); err != nil || user.ID == "" {
+	if err := json.Unmarshal(body, &user); err != nil || user.ID == "" {
 		return "", ErrInvalidToken
 	}
 	return user.ID, nil

@@ -108,7 +108,7 @@ button { cursor:pointer; }
 .fp-pro-feature-link{display:inline-flex;align-items:center;gap:7px;color:inherit;text-decoration:none;transition:color .18s ease}.fp-pro-feature-link:hover{color:var(--fp-blue)}.fp-pro-feature-link svg{flex:none;opacity:.6}
 
 body:has(.fp-login-page){overflow:auto;background:#FAFAFA;color:#18181b}
-.fp-login-page{position:relative;width:100%;min-height:100vh;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));background:#fff;color:#18181b;font-family:var(--font-plus-jakarta),Inter,Arial,sans-serif}
+.fp-login-page{position:relative;width:100%;min-height:100vh;background:#FAFAFA;color:#18181b;font-family:var(--font-plus-jakarta),Inter,Arial,sans-serif}
 .fp-login-page-bar{position:absolute;z-index:3;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#1A73E8 0%,#EA4335 34%,#FBBC04 68%,#34A853 100%)}
 .fp-login-left{grid-column:span 12;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;padding:32px 24px 22px;background:#fff}
 .fp-login-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%}

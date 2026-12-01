@@ -81,9 +81,10 @@ func WorkflowHandler(
 		if err != nil {
 			status := http.StatusInternalServerError
 
-			if err == control.ErrWorkflowExists {
+			switch err {
+			case control.ErrWorkflowExists:
 				status = http.StatusConflict
-			} else if err == control.ErrWorkflowNotFound {
+			case control.ErrWorkflowNotFound:
 				status = http.StatusNotFound
 			}
 
