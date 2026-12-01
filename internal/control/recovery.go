@@ -14,6 +14,17 @@ func (c *Controller) Recover(id string) error {
 
 // RecoverContext is the context-aware recovery path used by API callers.
 func (c *Controller) RecoverContext(ctx context.Context, id string) error {
+	return c.recoverContext(ctx, "", id)
+}
+
+func (c *Controller) RecoverContextForOwner(ctx context.Context, ownerID, id string) error {
+	if ownerID == "" {
+		return ErrWorkflowNotFound
+	}
+	return c.recoverContext(ctx, ownerID, id)
+}
+
+func (c *Controller) recoverContext(ctx context.Context, ownerID, id string) error {
 	if ctx == nil {
 		return fmt.Errorf("recover workflow %s: context is nil", id)
 	}
@@ -23,7 +34,13 @@ func (c *Controller) RecoverContext(ctx context.Context, id string) error {
 
 	start := time.Now()
 
-	checkpoint, err := c.RestoreCheckpoint(id)
+	var checkpoint *Checkpoint
+	var err error
+	if ownerID == "" {
+		checkpoint, err = c.RestoreCheckpoint(id)
+	} else {
+		checkpoint, err = c.RestoreCheckpointForOwner(ownerID, id)
+	}
 	if err != nil {
 		return fmt.Errorf(
 			"failed to restore checkpoint for workflow %s: %w",
@@ -42,7 +59,12 @@ func (c *Controller) RecoverContext(ctx context.Context, id string) error {
 		}
 	}
 
-	if err := c.Resume(checkpoint.WorkflowID); err != nil {
+	if ownerID == "" {
+		err = c.Resume(checkpoint.WorkflowID)
+	} else {
+		err = c.ResumeForOwner(ownerID, checkpoint.WorkflowID)
+	}
+	if err != nil {
 		return fmt.Errorf(
 			"failed to resume workflow %s: %w",
 			checkpoint.WorkflowID,

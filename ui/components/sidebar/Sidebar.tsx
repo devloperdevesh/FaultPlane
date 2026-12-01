@@ -2,12 +2,12 @@
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Activity, Bell, Blocks, BookOpen, Boxes, ChevronDown, ChevronLeft, CircleDollarSign, Clock3, Command, Database, FlaskConical, GitBranch, Gauge, KeyRound, LayoutDashboard, Network, Radio, ScrollText, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, Wrench } from "lucide-react";
+import { Activity, Bell, Blocks, BookOpen, Boxes, ChevronDown, ChevronLeft, CircleDollarSign, Clock3, Command, Database, FlaskConical, GitBranch, Gauge, Home, KeyRound, LayoutDashboard, Network, Radio, ScrollText, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, Wrench } from "lucide-react";
 import Link from "next/link";
 const groups = [
- {title:"WORKSPACE",items:[["Dashboard","/dashboard",LayoutDashboard],["Clusters","/clusters",Boxes],["Workers","/workers",Server],["Workloads","/workflows",Workflow],["Infrastructure topology","/dashboard/topology",Network]]},
- {title:"RESILIENCE",items:[["Recovery","/recovery",ShieldCheck],["Recovery rules","/recovery-rules",GitBranch],["Checkpoints","/checkpoints",Database],["Incidents","/incidents",Bell]]},
- {title:"OBSERVABILITY",items:[["Telemetry","/telemetry",Radio],["Metrics","/metrics",Gauge],["Audit log","/audit",ScrollText]]},
+ {title:"WORKSPACE",items:[["Workspace home","/workspace",Home],["Dashboard","/dashboard",LayoutDashboard],["Clusters","/clusters",Boxes],["Workloads","/workloads",Workflow],["Workers","/workers",Server],["Workflows","/workflows",Workflow],["Infrastructure topology","/dashboard/topology",Network]]},
+ {title:"RESILIENCE",items:[["Recovery","/recovery",ShieldCheck],["Recovery rules","/recovery-rules",GitBranch],["Checkpoints","/checkpoints",Database],["Events","/events",Activity],["Incidents","/incidents",Bell]]},
+ {title:"OBSERVABILITY",items:[["Telemetry","/telemetry",Radio],["Metrics","/metrics",Gauge],["Reports","/reports",BookOpen],["Audit log","/audit",ScrollText]]},
  {title:"ADVANCED · PRO",items:[["FaultPlane Pro","/pro",Sparkles],["Failure Lab","/failure-lab",FlaskConical],["Time Travel","/experimental/time-travel",Clock3],["WASM Sandbox","/experimental/wasm",Blocks],["Speculative Paths","/experimental/speculative",Sparkles],["FinOps","/experimental/finops",CircleDollarSign]]},
  {title:"ADMINISTRATION",items:[["Team & members","/team",Users],["API keys","/api-keys",KeyRound],["Integrations","/integrations",Wrench],["Billing & plan","/billing",CircleDollarSign],["Settings","/settings",Settings],["Installer","/installer",BookOpen]]}
 ] as const;
