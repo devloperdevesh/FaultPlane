@@ -17,6 +17,7 @@ import {
   DollarSign,
   Rocket,
   Cpu,
+  Flame,
 } from "lucide-react";
 
 
@@ -74,6 +75,12 @@ export const navigation: NavigationItem[] = [
     title: "Recovery",
     href: "/recovery",
     icon: RefreshCcw,
+  },
+
+  {
+    title: "Failure Lab",
+    href: "/failure-lab",
+    icon: Flame,
   },
 
 

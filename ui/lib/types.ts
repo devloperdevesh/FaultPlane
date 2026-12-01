@@ -173,3 +173,35 @@ export interface HardwareProfileResponse {
   vector_bits: number;
   parallel_lanes: number;
 }
+
+export type ChaosScenario = "container_kill" | "tcp_set_state" | "latency_spike" | "kernel_panic";
+
+export interface ChaosInjectionRequest {
+  scenario: ChaosScenario;
+  target_node?: string;
+  agent_id?: string;
+}
+
+export interface ChaosEventRecord {
+  id: string;
+  timestamp: string;
+  scenario: ChaosScenario;
+  target_node: string;
+  agent_id: string;
+  detection_latency_ms: number;
+  hot_swap_latency_ms: number;
+  total_failover_ms: number;
+  sub_two_ms_bound_met: boolean;
+  tokens_preserved: number;
+  context_loss_count: number;
+  previous_descriptor: string;
+  new_descriptor: string;
+  route_from: string;
+  route_to: string;
+  status: string;
+}
+
+export interface ChaosHistoryResponse {
+  events: ChaosEventRecord[];
+  count: number;
+}
