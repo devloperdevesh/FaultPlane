@@ -27,6 +27,8 @@ type Checkpoint struct {
 type Workflow struct {
 	ID string
 
+	OwnerID string
+
 	Name string
 
 	Status WorkflowStatus

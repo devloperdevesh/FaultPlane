@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/devloperdevesh/FaultPlane/internal/control"
@@ -44,6 +45,10 @@ func CheckpointHandler(
 			)
 			return
 		}
+		ownerID, ok := authenticatedUserID(w, r)
+		if !ok {
+			return
+		}
 
 		var req checkpointRequest
 
@@ -65,11 +70,16 @@ func CheckpointHandler(
 			return
 		}
 
-		if err := controller.CreateCheckpoint(
+		if err := controller.CreateCheckpointForOwner(
+			ownerID,
 			req.WorkflowID,
 			req.Step,
 			req.Payload,
 		); err != nil {
+			if errors.Is(err, control.ErrWorkflowNotFound) {
+				http.Error(w, "workflow not found", http.StatusNotFound)
+				return
+			}
 			http.Error(
 				w,
 				err.Error(),
@@ -78,8 +88,12 @@ func CheckpointHandler(
 			return
 		}
 
-		checkpoint, err := controller.RestoreCheckpoint(req.WorkflowID)
+		checkpoint, err := controller.RestoreCheckpointForOwner(ownerID, req.WorkflowID)
 		if err != nil {
+			if errors.Is(err, control.ErrWorkflowNotFound) || errors.Is(err, control.ErrCheckpointNotFound) {
+				http.Error(w, "workflow not found", http.StatusNotFound)
+				return
+			}
 			http.Error(
 				w,
 				err.Error(),

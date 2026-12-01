@@ -5,6 +5,8 @@ import (
 
 	"github.com/devloperdevesh/FaultPlane/experimental/finops"
 	"github.com/devloperdevesh/FaultPlane/internal/api"
+	"github.com/devloperdevesh/FaultPlane/internal/auth"
+	"github.com/devloperdevesh/FaultPlane/internal/config"
 	"github.com/devloperdevesh/FaultPlane/internal/control"
 	"github.com/devloperdevesh/FaultPlane/internal/kernel"
 	"github.com/devloperdevesh/FaultPlane/internal/smart"
@@ -49,6 +51,33 @@ func NewRouterWithEngine(
 	smartRuntime *smart.Runtime,
 	engine *RoutingEngine,
 ) http.Handler {
+	cfg := config.Load()
+	return NewRouterWithEngineAndVerifier(
+		registry,
+		collector,
+		workerStore,
+		telemetryStore,
+		kernelMonitor,
+		topologyController,
+		controller,
+		smartRuntime,
+		engine,
+		auth.NewSupabaseTokenVerifier(cfg.SupabaseURL, cfg.SupabaseAnonKey),
+	)
+}
+
+func NewRouterWithEngineAndVerifier(
+	registry *telemetry.Registry,
+	collector *telemetry.Collector,
+	workerStore *api.WorkerStore,
+	telemetryStore *api.TelemetryStore,
+	kernelMonitor *kernel.Monitor,
+	topologyController *control.TopologyController,
+	controller *control.Controller,
+	smartRuntime *smart.Runtime,
+	engine *RoutingEngine,
+	verifier auth.TokenVerifier,
+) http.Handler {
 	r := &Router{
 		mux: http.NewServeMux(),
 	}
@@ -66,6 +95,7 @@ func NewRouterWithEngine(
 		controller,
 		smartRuntime,
 		engine,
+		verifier,
 	)
 
 	return TelemetryMiddleware(
@@ -84,6 +114,7 @@ func (r *Router) registerRoutes(
 	controller *control.Controller,
 	smartRuntime *smart.Runtime,
 	engine *RoutingEngine,
+	verifier auth.TokenVerifier,
 ) {
 	r.mux.HandleFunc(
 		"/health",
@@ -181,19 +212,19 @@ func (r *Router) registerRoutes(
 	}
 
 	if controller != nil {
-		r.mux.HandleFunc(
+		r.mux.Handle(
 			"/api/workflows",
-			api.WorkflowHandler(controller),
+			auth.RequireSupabaseUser(verifier, api.WorkflowHandler(controller)),
 		)
 
-		r.mux.HandleFunc(
+		r.mux.Handle(
 			"/api/checkpoint",
-			api.CheckpointHandler(controller),
+			auth.RequireSupabaseUser(verifier, api.CheckpointHandler(controller)),
 		)
 
-		r.mux.HandleFunc(
+		r.mux.Handle(
 			"/api/recover",
-			api.RecoverHandler(controller),
+			auth.RequireSupabaseUser(verifier, http.HandlerFunc(api.RecoverHandler(controller))),
 		)
 	}
 }

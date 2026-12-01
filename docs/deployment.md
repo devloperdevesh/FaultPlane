@@ -263,11 +263,21 @@ Production configuration should remain externalized.
 Typical configuration includes:
 
 - gateway settings
+- Supabase project URL and public anon/publishable key for authenticated control routes
 - worker discovery
 - checkpoint backend
 - telemetry exporters
 - timeout policies
 - resource limits
+
+The Next.js UI reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+The gateway accepts `FAULTPLANE_SUPABASE_URL` and
+`FAULTPLANE_SUPABASE_ANON_KEY` (and falls back to the corresponding
+`NEXT_PUBLIC_` variables when run directly). Supply only Supabase's public
+anon/publishable key; never configure a `service_role` key in the UI or gateway.
+The gateway validates bearer access tokens with Supabase Auth before allowing
+workflow, checkpoint, or recovery operations. These operations return
+`503 Service Unavailable` when auth configuration is missing or invalid.
 
 Recommended configuration sources:
 
