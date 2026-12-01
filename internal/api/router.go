@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/devloperdevesh/FaultPlane/internal/auth"
+	"github.com/devloperdevesh/FaultPlane/internal/config"
 	"github.com/devloperdevesh/FaultPlane/internal/control"
 	"github.com/devloperdevesh/FaultPlane/internal/telemetry"
 )
@@ -12,20 +14,22 @@ func NewRouter(
 	registry *telemetry.Registry,
 ) http.Handler {
 	mux := http.NewServeMux()
+	cfg := config.Load()
+	verifier := auth.NewSupabaseTokenVerifier(cfg.SupabaseURL, cfg.SupabaseAnonKey)
 
 	mux.HandleFunc(
 		"/health",
 		HealthHandler,
 	)
 
-	mux.HandleFunc(
+	mux.Handle(
 		"/checkpoint",
-		CheckpointHandler(controller),
+		auth.RequireSupabaseUser(verifier, CheckpointHandler(controller)),
 	)
 
-	mux.HandleFunc(
+	mux.Handle(
 		"/recover",
-		RecoverHandler(controller),
+		auth.RequireSupabaseUser(verifier, http.HandlerFunc(RecoverHandler(controller))),
 	)
 
 	mux.Handle(
