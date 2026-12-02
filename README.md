@@ -1,20 +1,28 @@
-&#x20;\<p align="center">
-&#x20; \<img src="docs/icon.png" width="88" alt="FaultPlane logo" />
-\</p>
 
-\<h1 align="center">FaultPlane\</h1>
+<div align="center">
+  <img src="docs/icon.png" width="88" alt="FaultPlane logo" />
 
-\<p align="center">
-&#x20; \<strong>Keep long-running AI agents alive through server and GPU failures — with zero code changes.\</strong>
-\</p>
+  <h1>FaultPlane</h1>
 
-\<p align="center">
-&#x20; Infrastructure resilience for AI agents, autonomous workloads, and distributed systems.
-\</p>
+  <p><strong>Keep long-running AI agents alive through server and GPU failures — with zero code changes.</strong></p>
 
-\<p align="center">   \<a href="[https://faultplane-website.vercel.app/](https://faultplane-website.vercel.app/)">Website\</a> ·   \<a href="[https://www.linkedin.com/company/faultplane/](https://www.linkedin.com/company/faultplane/)">LinkedIn\</a> ·   \<a href="#quickstart">Quickstart\</a> ·   \<a href="#architecture">Architecture\</a> ·   \<a href="#supported-ecosystem">Ecosystem\</a> \</p>
+  <p>Infrastructure resilience for AI agents, autonomous workloads, and distributed systems.</p>
 
-\<p align="center">   \<img src="[https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge](https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge)" alt="Apache 2.0" />   \<img src="[https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge&logo=go&logoColor=white](https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge\&logo=go\&logoColor=white)" alt="Go" />   \<img src="[https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge&logo=rust&logoColor=black](https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge\&logo=rust\&logoColor=black)" alt="Rust eBPF" />   \<img src="[https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge](https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge)" alt="Zero SDK Changes" /> \</p>
+  <p>
+    <a href="https://faultplane-website.vercel.app/">Website</a> ·
+    <a href="https://www.linkedin.com/company/faultplane/">LinkedIn</a> ·
+    <a href="#quickstart">Quickstart</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#supported-ecosystem">Ecosystem</a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge" alt="Apache 2.0" />
+    <img src="https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go" />
+    <img src="https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge&logo=rust&logoColor=black" alt="Rust eBPF" />
+    <img src="https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge" alt="Zero SDK Changes" />
+  </p>
+</div>
 
 ---
 
@@ -178,10 +186,10 @@ FaultPlane/
 
 ---
 
-\<p align="center">
-&#x20; \<strong>FaultPlane\</strong>
-\</p>
+<div align="center">
 
-\<p align="center">
-&#x20; Building more resilient infrastructure for the AI era.
-\</p>
+  <strong>FaultPlane</strong>
+
+  <p>Building more resilient infrastructure for the AI era.</p>
+
+</div>
