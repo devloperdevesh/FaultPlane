@@ -1,45 +1,32 @@
-&#x20;\<div align="center">
+&#x20;\<p align="center">
+&#x20; \<img src="docs/icon.png" width="88" alt="FaultPlane logo" />
+\</p>
 
-\<img src="docs/icon.png" width="88" alt="FaultPlane Logo" />
+\<h1 align="center">FaultPlane\</h1>
 
-# FaultPlane
+\<p align="center">
+&#x20; \<strong>Keep long-running AI agents alive through server and GPU failures — with zero code changes.\</strong>
+\</p>
 
-### Keep long-running AI agents alive through server and GPU failures — with zero code changes.
+\<p align="center">
+&#x20; Infrastructure resilience for AI agents, autonomous workloads, and distributed systems.
+\</p>
 
-**Infrastructure resilience for AI agents, autonomous workloads, and distributed systems.**
+\<p align="center">   \<a href="[https://faultplane-website.vercel.app/](https://faultplane-website.vercel.app/)">Website\</a> ·   \<a href="[https://www.linkedin.com/company/faultplane/](https://www.linkedin.com/company/faultplane/)">LinkedIn\</a> ·   \<a href="#quickstart">Quickstart\</a> ·   \<a href="#architecture">Architecture\</a> ·   \<a href="#supported-ecosystem">Ecosystem\</a> \</p>
 
-<br />
-
-<a href="https://faultplane-website.vercel.app/"><strong>Website</strong></a>
-&nbsp; · &nbsp;
-<a href="https://www.linkedin.com/company/faultplane/"><strong>LinkedIn</strong></a>
-&nbsp; · &nbsp;
-<a href="#quickstart"><strong>Quickstart</strong></a>
-&nbsp; · &nbsp;
-<a href="#architecture"><strong>Architecture</strong></a>
-&nbsp; · &nbsp;
-<a href="#supported-ecosystem"><strong>Ecosystem</strong></a>
-
-<br /><br />
-
-<img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="Apache 2.0 License" />
-<img src="https://img.shields.io/badge/Built%20with-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Built with Go" />
-<img src="https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=flat-square&logo=rust&logoColor=black" alt="Rust and eBPF" />
-<img src="https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=flat-square" alt="Zero SDK Changes" />
-
-</div>
+\<p align="center">   \<img src="[https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge](https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge)" alt="Apache 2.0" />   \<img src="[https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge&logo=go&logoColor=white](https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge\&logo=go\&logoColor=white)" alt="Go" />   \<img src="[https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge&logo=rust&logoColor=black](https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge\&logo=rust\&logoColor=black)" alt="Rust eBPF" />   \<img src="[https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge](https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge)" alt="Zero SDK Changes" /> \</p>
 
 ---
 
 ## Table of Contents
 
-| Section                                         | Section                                                     |
-| :---------------------------------------------- | :---------------------------------------------------------- |
-| [Why FaultPlane Exists](#why-faultplane-exists) | [Why FaultPlane Is Different](#why-faultplane-is-different) |
-| [Quickstart](#quickstart)                       | [Core Capabilities](#core-capabilities)                     |
-| [Architecture](#architecture)                   | [Why Teams Choose FaultPlane](#why-teams-choose-faultplane) |
-| [Supported Ecosystem](#supported-ecosystem)     | [Open-Core Model](#open-core--commercial-model)             |
-| [Repository Structure](#repository-structure)   | [Security & License](#security-contributing--license)       |
+| Getting Started                                             | Platform                                                            |
+| :---------------------------------------------------------- | :------------------------------------------------------------------ |
+| [Why FaultPlane Exists](#why-faultplane-exists)             | [Core Capabilities](#core-capabilities)                             |
+| [Why FaultPlane Is Different](#why-faultplane-is-different) | [Architecture](#architecture)                                       |
+| [Quickstart](#quickstart)                                   | [Why Teams Choose FaultPlane](#why-teams-choose-faultplane)         |
+| [Supported Ecosystem](#supported-ecosystem)                 | [Open-Core & Commercial Model](#open-core--commercial-model)        |
+| [Repository Structure](#repository-structure)               | [Security, Contributing & License](#security-contributing--license) |
 
 ---
 
@@ -52,8 +39,6 @@ But infrastructure failures can interrupt these workflows at any moment.
 When a cloud Spot GPU is reclaimed, a worker crashes, or an upstream connection drops mid-stream, the session can break. The agent may have to restart from step one — wasting compute, losing context, and paying again for work already performed.
 
 > **FaultPlane operates at the Linux socket and transport boundary to help keep live sessions running without requiring changes to your agent's application logic.**
-
----
 
 ## Why FaultPlane Is Different
 
@@ -72,7 +57,7 @@ Teams running AI agents in production commonly rely on three categories of infra
 
 Get the FaultPlane runtime running locally and connect an existing OpenAI-compatible client.
 
-### 01 — Start the FaultPlane Runtime
+### 1. Start the FaultPlane Runtime
 
 From the FaultPlane repository root:
 
@@ -81,7 +66,7 @@ go build ./...
 go run ./cmd/daemon
 ```
 
-### 02 — Connect Your Existing Client
+### 2. Connect Your Existing Client
 
 Keep your existing OpenAI, Anthropic, LangGraph, CrewAI, or vLLM integration. Update only the `base_url` where supported:
 
@@ -101,7 +86,7 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-### 03 — Simulate a Worker Failure
+### 3. Simulate a Worker Failure
 
 In a second terminal, run the included concurrent agent simulation:
 
@@ -123,8 +108,6 @@ Use the simulation to test stream behavior during a simulated worker failure.
 | **Zero-SDK Compatibility**   | HTTP and socket-layer integration                                             | Reduces the need for framework-specific SDK changes.           |
 | **Runaway Token Guard**      | FaultPlane Shield™ token and spend limits                                     | Helps prevent runaway agent loops from exhausting API budgets. |
 
----
-
 ## Architecture
 
 ### How Recovery Works
@@ -142,8 +125,6 @@ FaultPlane's recovery workflow is organized around four stages:
 
 > Transport recovery and application execution recovery operate at different layers. Preserving a client connection alone does not recreate lost model-generation state on a failed worker. FaultPlane's recovery guarantees must therefore be evaluated alongside upstream inference behavior and application-level checkpointing.
 
----
-
 ## Why Teams Choose FaultPlane
 
 | Advantage                  | What It Means                                                                                                                                        |
@@ -151,8 +132,6 @@ FaultPlane's recovery workflow is organized around four stages:
 | **Open-Source Core**       | The core Go routing and stream-buffering runtime is available under Apache-2.0 for inspection, auditing, and self-hosting.                           |
 | **Infrastructure Control** | FaultPlane is designed to run inside your own VPC or local servers. Prompts, API keys, and model outputs remain under your infrastructure's control. |
 | **Reduced Lock-In**        | Integration is designed around an endpoint URL, allowing teams to enable or disable FaultPlane without rewriting their agent application.            |
-
----
 
 ## Supported Ecosystem
 
@@ -163,8 +142,6 @@ FaultPlane's recovery workflow is organized around four stages:
 | **Agent Frameworks**  | LangChain, LangGraph, CrewAI, AutoGen, OpenAI Agents SDK, Vercel AI SDK |
 | **Infrastructure**    | Linux (Kernel 5.15+ for eBPF/XDP Shield), Docker, Kubernetes            |
 
----
-
 ## Open-Core & Commercial Model
 
 FaultPlane is designed so developers can start with the open-source core and adopt additional capabilities as their infrastructure requirements grow.
@@ -173,8 +150,6 @@ FaultPlane is designed so developers can start with the open-source core and ado
 | :--------------------- | :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
 | **FaultPlane Core**    | **Free · Apache-2.0** | Go transport runtime, stream offset ring buffer, standby worker failover, local CLI diagnostics, and self-hosted Docker/Kubernetes manifests. |
 | **FaultPlane Shield™** | **Commercial**        | Multi-node GPU cluster failover, Rust + Linux eBPF/XDP packet flood protection, `$/hr` runaway-token caps, and hosted Control Plane.          |
-
----
 
 ## Repository Structure
 
@@ -193,8 +168,6 @@ FaultPlane/
 └── docs/                # Architecture notes and setup guides
 ```
 
----
-
 ## Security, Contributing & License
 
 | Resource         | Details                                                                                                                                  |
@@ -205,8 +178,10 @@ FaultPlane/
 
 ---
 
-\<div align="center">
+\<p align="center">
+&#x20; \<strong>FaultPlane\</strong>
+\</p>
 
-### FaultPlane
-
-**Building more resilient infrastructure for the AI era.**
+\<p align="center">
+&#x20; Building more resilient infrastructure for the AI era.
+\</p>
