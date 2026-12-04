@@ -1,43 +1,28 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import PersonalizedControlPlane from "./PersonalizedControlPlane";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-
-const mocks = vi.hoisted(() => ({
-  getUser: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { getUser: mocks.getUser } }),
-}));
 
 let container: HTMLDivElement;
 let root: Root;
 
 async function renderControlPlane() {
   await act(async () => {
-    root.render(<PersonalizedControlPlane />);
+    root.render(
+      <PersonalizedControlPlane
+        initialUser={{ id: "user-123", email: "engineer@example.com", name: "Example Engineer" }}
+      />,
+    );
     await Promise.resolve();
     await Promise.resolve();
   });
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
   window.localStorage.clear();
-  mocks.getUser.mockResolvedValue({
-    data: {
-      user: {
-        id: "user-123",
-        email: "engineer@example.com",
-        user_metadata: { full_name: "Example Engineer" },
-      },
-    },
-    error: null,
-  });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);

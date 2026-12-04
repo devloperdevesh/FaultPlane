@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Activity, Check, Circle, Clock3, Database, Server, Shield, UserRound, Zap } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 const setupItems = [
   { id: "daemon", label: "Connect Go Daemon", icon: Server },
@@ -18,6 +17,7 @@ const telemetry = [
   { label: "Tokens Preserved", icon: Shield },
   { label: "Failover Latency", icon: Clock3 },
 ] as const;
+const STORAGE_ERROR = "\u0000faultplane-setup-storage-error";
 
 type AuthenticatedProfile = { id: string; email: string; name: string };
 
@@ -28,9 +28,39 @@ function getUserName(user: AuthenticatedProfile | null) {
     : user?.email?.split("@")[0] || "Engineer";
 }
 
-function getSavedSetupItems(userId: string) {
+function getSetupStorageKey(userId: string) {
+  return `faultplane:setup:v1:${userId}`;
+}
+
+function getSetupSnapshot(userId: string) {
   try {
-    const saved = window.localStorage.getItem(`faultplane:setup:v1:${userId}`);
+    return window.localStorage.getItem(getSetupStorageKey(userId));
+  } catch {
+    return STORAGE_ERROR;
+  }
+}
+
+function subscribeToSetup(userId: string, onChange: () => void) {
+  const key = getSetupStorageKey(userId);
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === key || event.key === null) onChange();
+  };
+  const handleLocalChange = (event: Event) => {
+    if ((event as CustomEvent<string>).detail === key) onChange();
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener("faultplane:setup-change", handleLocalChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener("faultplane:setup-change", handleLocalChange);
+  };
+}
+
+function getSavedSetupItems(saved: string | null) {
+  if (saved === STORAGE_ERROR) {
+    return { items: [], error: "Unable to access your saved setup checklist." };
+  }
+  try {
     if (!saved) return { items: [], error: "" };
 
     const parsed: unknown = JSON.parse(saved);
@@ -53,62 +83,20 @@ function getSavedSetupItems(userId: string) {
 export default function PersonalizedControlPlane({
   initialUser,
 }: {
-  initialUser?: { id: string; email: string; name: string };
+  initialUser: { id: string; email: string; name: string };
 }) {
-  const [authClient] = useState(() => {
-    try {
-      return { client: createClient(), error: "" };
-    } catch (error) {
-      return {
-        client: null,
-        error: error instanceof Error ? error.message : "Unable to initialize authentication.",
-      };
-    }
-  });
-  const [user, setUser] = useState<AuthenticatedProfile | null>(initialUser ?? null);
+  const user: AuthenticatedProfile = initialUser;
   const [ownedClusterCount, setOwnedClusterCount] = useState<number | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [profileError, setProfileError] = useState(authClient.error);
-  const [completedItems, setCompletedItems] = useState<string[]>([]);
+  const [profileError, setProfileError] = useState("");
   const [workspaceError, setWorkspaceError] = useState("");
-
-  useEffect(() => {
-    if (!authClient.client) return;
-    let active = true;
-
-    void authClient.client.auth.getUser().then(({ data, error }) => {
-      if (!active) return;
-      if (error) {
-        setProfileError(error.message);
-        return;
-      }
-      if (!data.user) {
-        setProfileError("No authenticated Supabase user was found.");
-        return;
-      }
-      setProfileError("");
-      const metadataName = data.user.user_metadata?.full_name ?? data.user.user_metadata?.name;
-      setUser({
-        id: data.user.id,
-        email: data.user.email ?? "",
-        name:
-          typeof metadataName === "string" && metadataName.trim()
-            ? metadataName.trim()
-            : data.user.email?.split("@")[0] || "Engineer",
-      });
-      const savedSetup = getSavedSetupItems(data.user.id);
-      setCompletedItems(savedSetup.items);
-      setWorkspaceError(savedSetup.error);
-    }).catch((error: unknown) => {
-      if (active) {
-        setProfileError(error instanceof Error ? error.message : "Unable to load your profile.");
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [authClient.client]);
+  const setupSnapshot = useSyncExternalStore(
+    (onChange) => subscribeToSetup(user.id, onChange),
+    () => getSetupSnapshot(user.id),
+    () => null,
+  );
+  const savedSetup = getSavedSetupItems(setupSnapshot);
+  const completedItems = savedSetup.items;
 
   useEffect(() => {
     if (!user) return;
@@ -142,13 +130,16 @@ export default function PersonalizedControlPlane({
   }, [user]);
 
   async function signOut() {
-    if (!authClient.client) return;
     setIsSigningOut(true);
     setProfileError("");
     try {
-      const { error } = await authClient.client.auth.signOut();
-      if (error) {
-        setProfileError(error.message);
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) {
+        setProfileError(result.error || "Unable to sign out. Please try again.");
         return;
       }
       window.location.replace("/login");
@@ -164,11 +155,12 @@ export default function PersonalizedControlPlane({
     const next = completedItems.includes(id)
       ? completedItems.filter((item) => item !== id)
       : [...completedItems, id];
-    setCompletedItems(next);
     setWorkspaceError("");
 
     try {
-      window.localStorage.setItem(`faultplane:setup:v1:${user.id}`, JSON.stringify(next));
+      const key = getSetupStorageKey(user.id);
+      window.localStorage.setItem(key, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent("faultplane:setup-change", { detail: key }));
     } catch (error) {
       setWorkspaceError(error instanceof Error ? error.message : "Unable to save your setup checklist.");
     }
@@ -189,14 +181,16 @@ export default function PersonalizedControlPlane({
         </div>
         <div className="fp-personal-actions">
           <span className="fp-personal-account">{user?.email || "Loading your account…"}</span>
-          <button type="button" className="fp-personal-signout" onClick={signOut} disabled={!authClient.client || isSigningOut}>
+          <button type="button" className="fp-personal-signout" onClick={signOut} disabled={isSigningOut}>
             {isSigningOut ? "Signing out…" : "Sign Out"}
           </button>
         </div>
       </header>
 
       {profileError && <p className="fp-personal-error" role="alert">{profileError}</p>}
-      {workspaceError && <p className="fp-personal-error" role="alert">{workspaceError}</p>}
+      {(workspaceError || savedSetup.error) && (
+        <p className="fp-personal-error" role="alert">{workspaceError || savedSetup.error}</p>
+      )}
 
       <div className="fp-personal-grid">
         <section className="fp-personal-panel fp-setup-panel">

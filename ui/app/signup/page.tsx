@@ -1,2 +1,6 @@
 import AuthScreen from "@/components/admin/AuthScreen";
-export default function Page(){return <AuthScreen mode="signup"/>;}
+import { isServerAuthConfigured } from "@/lib/auth/isServerAuthConfigured";
+
+export default function SignupPage() {
+  return <AuthScreen mode="signup" authAvailable={isServerAuthConfigured()} />;
+}

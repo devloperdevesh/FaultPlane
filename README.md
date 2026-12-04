@@ -193,6 +193,14 @@ http://127.0.0.1:3000/auth/callback
 
 Set the deployed Control Plane origin as the Supabase **Site URL**. The UI starts OAuth with its own `/auth/callback` URL; that route exchanges Supabase's authorization code for a session and redirects authenticated users to `/dashboard`. Keep the Supabase project URL and publishable/anon key in the deployment's public environment configuration; never commit key values.
 
+The UI stores Supabase auth and PKCE cookies as AES-256-GCM encrypted, `HttpOnly` cookies. Configure `AUTH_COOKIE_ENCRYPTION_KEY` as a deployment-only secret containing canonical base64 for exactly 32 random bytes. Generate a value with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Add the generated value directly to the hosting provider's secret configuration, not to source control or a committed environment file. Keep the same key across application instances; rotating it invalidates existing sessions.
+
 ## Security, Contributing & License
 
 | Resource         | Details                                                                                                                                  |

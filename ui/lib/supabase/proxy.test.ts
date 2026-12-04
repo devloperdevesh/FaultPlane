@@ -6,12 +6,21 @@ const mocks = vi.hoisted(() => ({
   getSupabaseConfig: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(() => ({ auth: { getUser: mocks.getUser } })),
 }));
 
 vi.mock("@/lib/supabase/config", () => ({
   getSupabaseConfig: mocks.getSupabaseConfig,
+}));
+
+vi.mock("@/lib/supabase/encryptedCookies", () => ({
+  createEncryptedAuthCookieMethods: (getAll: () => unknown, setAll: () => unknown) => ({ getAll, setAll }),
+  getAuthCookieEncryptionKey: () => Buffer.alloc(32),
+  isEncryptedAuthCookie: (value: string) => value.startsWith("fp1_"),
+  isSupabaseAuthCookie: (name: string) => /^sb-.+-auth-token/.test(name),
 }));
 
 import { proxy } from "../../proxy";
@@ -37,6 +46,23 @@ describe("proxy authentication", () => {
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("allows server-side login and OAuth endpoints without an existing session", async () => {
+    mocks.getSupabaseConfig.mockImplementation(() => {
+      throw new Error("missing config");
+    });
+
+    for (const path of [
+      "/api/auth/login",
+      "/api/auth/signup",
+      "/api/auth/oauth",
+      "/api/auth/reset-password",
+    ]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.status).toBe(200);
+    }
+    expect(mocks.getUser).not.toHaveBeenCalled();
   });
 
   it.each(["/terms", "/privacy"])("does not keep removed legal pages public (%s)", async (path) => {

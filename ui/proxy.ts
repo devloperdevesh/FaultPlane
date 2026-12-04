@@ -1,15 +1,39 @@
 ﻿import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabaseConfig } from '@/lib/supabase/config'
+import {
+  createEncryptedAuthCookieMethods,
+  getAuthCookieEncryptionKey,
+  isEncryptedAuthCookie,
+  isSupabaseAuthCookie,
+} from '@/lib/supabase/encryptedCookies'
 
 const PUBLIC_PATHS = new Set([
   '/forgot-password',
   '/auth/callback',
 ])
 
+const PUBLIC_API_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/oauth',
+  '/api/auth/reset-password',
+  '/api/auth/signup',
+])
+
 const PUBLIC_ASSET_PATHS = new Set(['/icon.png'])
 
-function withSecurityHeaders(response: NextResponse) {
+function withSecurityHeaders(response: NextResponse, request: NextRequest) {
+  request.cookies.getAll().forEach(({ name, value }) => {
+    if (isSupabaseAuthCookie(name) && !isEncryptedAuthCookie(value)) {
+      response.cookies.set(name, '', {
+        httpOnly: true,
+        maxAge: 0,
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+      })
+    }
+  })
   response.headers.set('Cache-Control', 'private, no-store')
   response.headers.set('X-Frame-Options', 'DENY')
   response.headers.set('X-Content-Type-Options', 'nosniff')
@@ -26,53 +50,53 @@ export async function proxy(request: NextRequest) {
   const isSharedReportPage = /^\/share\/[^/]+$/.test(pathname)
   const isSharedReportAccessRequest =
     request.method === 'POST' && /^\/api\/share\/[^/]+\/access$/.test(pathname)
+  if (PUBLIC_API_PATHS.has(pathname)) {
+    return withSecurityHeaders(NextResponse.next({ request }), request)
+  }
   if (
     PUBLIC_PATHS.has(pathname) ||
     PUBLIC_ASSET_PATHS.has(pathname) ||
     isSharedReportPage ||
     isSharedReportAccessRequest
   ) {
-    return withSecurityHeaders(NextResponse.next({ request }))
+    return withSecurityHeaders(NextResponse.next({ request }), request)
   }
 
   if (isRootPage) {
-    return withSecurityHeaders(NextResponse.next({ request }))
+    return withSecurityHeaders(NextResponse.next({ request }), request)
   }
 
   if (isLoginOrSignup) {
-    let supabaseConfig: ReturnType<typeof getSupabaseConfig>
     try {
-      supabaseConfig = getSupabaseConfig()
-    } catch {
-      return withSecurityHeaders(NextResponse.next({ request }))
-    }
-
-    const response = NextResponse.next({ request })
-    const supabase = createServerClient(
-      supabaseConfig.url,
-      supabaseConfig.anonKey,
-      {
-        cookies: {
-          getAll() { return request.cookies.getAll() },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-            cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
-          },
+      const supabaseConfig = getSupabaseConfig()
+      const response = NextResponse.next({ request })
+      const cookieMethods = createEncryptedAuthCookieMethods(
+        () => request.cookies.getAll(),
+        (cookiesToSet, headers) => {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+          Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value))
         },
-      },
-    )
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      return withSecurityHeaders(NextResponse.redirect(new URL('/dashboard', request.url)))
+      )
+      const supabase = createServerClient(supabaseConfig.url, supabaseConfig.anonKey, {
+        cookies: cookieMethods,
+      })
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        return withSecurityHeaders(NextResponse.redirect(new URL('/dashboard', request.url)), request)
+      }
+      return withSecurityHeaders(response, request)
+    } catch {
+      return withSecurityHeaders(NextResponse.next({ request }), request)
     }
-    return withSecurityHeaders(response)
   }
 
   let supabaseConfig: ReturnType<typeof getSupabaseConfig>
   try {
     supabaseConfig = getSupabaseConfig()
+    getAuthCookieEncryptionKey()
   } catch {
-    return withSecurityHeaders(new NextResponse('Authentication is not configured.', { status: 503 }))
+    return withSecurityHeaders(new NextResponse('Authentication is not configured.', { status: 503 }), request)
   }
 
   let response = NextResponse.next({ request })
@@ -81,21 +105,19 @@ export async function proxy(request: NextRequest) {
     value: string
     options?: Parameters<typeof response.cookies.set>[2]
   }> = []
-  const supabase = createServerClient(
-    supabaseConfig.url,
-    supabaseConfig.anonKey,
-    {
-      cookies: {
-        getAll() { return request.cookies.getAll() },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          refreshedCookies.push(...cookiesToSet)
-          response = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
-        },
-      },
-    }
+  const cookieMethods = createEncryptedAuthCookieMethods(
+    () => request.cookies.getAll(),
+    (cookiesToSet, headers) => {
+      cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+      refreshedCookies.push(...cookiesToSet)
+      response = NextResponse.next({ request })
+      cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+      Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value))
+    },
   )
+  const supabase = createServerClient(supabaseConfig.url, supabaseConfig.anonKey, {
+    cookies: cookieMethods,
+  })
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     if (isApiRequest) {
@@ -104,13 +126,14 @@ export async function proxy(request: NextRequest) {
           { error: 'Unauthorized: Valid session required' },
           { status: 401 },
         ),
+        request,
       )
     }
     const redirectResponse = NextResponse.redirect(new URL('/login', request.url))
     refreshedCookies.forEach(({ name, value, options }) => redirectResponse.cookies.set(name, value, options))
-    return withSecurityHeaders(redirectResponse)
+    return withSecurityHeaders(redirectResponse, request)
   }
-  return withSecurityHeaders(response)
+  return withSecurityHeaders(response, request)
 }
 
 export const config = {

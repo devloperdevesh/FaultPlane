@@ -49,14 +49,14 @@ describe("OAuth callback redirects", () => {
     expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
   });
 
-  it("redirects password recovery sessions strictly to the dashboard", async () => {
+  it("redirects recovery sessions to the password reset page", async () => {
     const request = new Request(
-      "https://faultplane.test/auth/callback?code=mock-code&next=%2Freset-password",
+      "https://faultplane.test/auth/callback?code=mock-code&flow=recovery",
     );
 
     const response = await GET(request);
 
-    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.headers.get("location")).toBe("https://faultplane.test/reset-password");
   });
 
   it("sends failed exchanges to the login error state", async () => {
