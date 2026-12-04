@@ -38,7 +38,9 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: () => <span aria-hidden="true" />,
+  default: ({ src, className, alt }: { src: string; className?: string; alt: string }) => (
+    <span className={className} data-src={src} aria-label={alt} />
+  ),
 }));
 
 vi.mock("next/font/google", () => ({
@@ -179,9 +181,7 @@ describe("Supabase authentication flows", () => {
     expect(container.querySelector('input[name="fullName"]')).not.toBeNull();
     expect(container.querySelector('input[name="companyName"]')).not.toBeNull();
     expect(container.querySelector(".fp-login-brand strong")).toBeNull();
-    expect(container.querySelector<HTMLImageElement>(".fp-login-logo")?.getAttribute("src")).toBe(
-      "https://faultplane-website.vercel.app/_next/image?url=%2Flogo%2Flogo.png&w=96&q=75",
-    );
+    expect(container.querySelector(".fp-login-logo")?.getAttribute("data-src")).toBe("/icon.png");
   });
 
   it("always lands on the dashboard after a successful email sign-in", async () => {

@@ -23,6 +23,9 @@ export default function CheckpointTable() {
         { header: "Size", render: (c) => c.size },
         { header: "Storage", render: (c) => c.storage },
         { header: "Created", render: (c) => c.created },
-      ]}    />
+      ]}
+      emptyMessage="Checkpoints will appear here after a runtime worker connects."
+      emptyAction={{ label: "Connect a runtime", href: "/installer" }}
+    />
   );
 }

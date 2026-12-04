@@ -25,20 +25,19 @@ function initializeAuthClient() {
 
 function EcosystemMarks() {
   const marks = [
-    { name: "OpenAI", icon: RiOpenaiFill, wordmark: "OpenAI" },
-    { name: "Anthropic", icon: SiAnthropic, wordmark: "Anthropic" },
-    { name: "vLLM", icon: SiVllm, wordmark: "vLLM" },
-    { name: "LangGraph", icon: SiLanggraph, wordmark: "LangGraph" },
-    { name: "CrewAI", icon: SiCrewai, wordmark: "CrewAI" },
-    { name: "Linux eBPF", icon: SiLinux, wordmark: "Linux eBPF" },
+    { name: "OpenAI", icon: RiOpenaiFill },
+    { name: "Anthropic", icon: SiAnthropic },
+    { name: "vLLM", icon: SiVllm },
+    { name: "LangGraph", icon: SiLanggraph },
+    { name: "CrewAI", icon: SiCrewai },
+    { name: "Linux eBPF", icon: SiLinux },
   ];
 
   return (
     <div className="fp-login-ecosystem" aria-label="AI infrastructure ecosystem" role="list">
-      {marks.map(({ name, icon: Icon, wordmark }) => (
+      {marks.map(({ name, icon: Icon }) => (
         <span className="fp-login-ecosystem-mark" key={name} role="listitem" aria-label={name}>
           <Icon aria-hidden="true" />
-          <span>{wordmark}</span>
         </span>
       ))}
     </div>
@@ -165,13 +164,7 @@ function LoginScreen({
           <div className="fp-login-card">
             <header className="fp-login-header">
               <div className="fp-login-brand">
-                <img
-                  className="fp-login-logo"
-                  src="https://faultplane-website.vercel.app/_next/image?url=%2Flogo%2Flogo.png&w=96&q=75"
-                  alt="FaultPlane"
-                  width={34}
-                  height={34}
-                />
+                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" priority />
               </div>
               <h1>{isCreatingAccount ? "Create your account" : "Welcome back!"}</h1>
               <p>{isCreatingAccount ? "Create an account to access your Control Plane" : "Sign in to access your Control Plane"}</p>
@@ -395,15 +388,7 @@ function RecoveryScreen({ mode }: { mode: "reset" | "update" }) {
           <div className="fp-login-card">
             <header className="fp-login-header">
               <div className="fp-login-brand fp-reset-brand">
-                <Image
-                  src="/icon.png"
-                  alt="FaultPlane logo"
-                  width={36}
-                  height={36}
-                  className="rounded-xl shadow-2xs ring-1 ring-zinc-200/80"
-                  priority
-                />
-                <strong>FaultPlane</strong>
+                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" priority />
               </div>
               <h1>{isUpdatingPassword ? "Choose a new password" : "Reset your password"}</h1>
               <p>

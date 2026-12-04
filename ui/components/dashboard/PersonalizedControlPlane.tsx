@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, Check, Circle, Clock3, Database, Server, Shield, Zap } from "lucide-react";
+import { Activity, Check, Circle, Clock3, Database, Server, Shield, UserRound, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const setupItems = [
@@ -119,14 +119,21 @@ export default function PersonalizedControlPlane({
       fetch("/api/resources?type=workload", { cache: "no-store" }),
     ]).then(async ([clusterResponse, workloadResponse]) => {
       if (!active) return;
-      if (!clusterResponse.ok || !workloadResponse.ok) return;
+      if (!clusterResponse.ok || !workloadResponse.ok) {
+        setWorkspaceError("Could not load your user-scoped workspace resources.");
+        return;
+      }
       const clusterPayload = await clusterResponse.json() as { resources?: unknown[] };
       const workloadPayload = await workloadResponse.json() as { resources?: unknown[] };
-      if (clusterPayload.resources && workloadPayload.resources) {
-        setOwnedClusterCount(clusterPayload.resources.length + workloadPayload.resources.length);
+      if (!clusterPayload.resources || !workloadPayload.resources) {
+        setWorkspaceError("Workspace resource data was incomplete.");
+        return;
       }
-    }).catch(() => {
-      if (active) setOwnedClusterCount(null);
+      setOwnedClusterCount(clusterPayload.resources.length + workloadPayload.resources.length);
+    }).catch((error: unknown) => {
+      if (active) {
+        setWorkspaceError(error instanceof Error ? error.message : "Could not load your workspace resources.");
+      }
     });
 
     return () => {
@@ -138,13 +145,18 @@ export default function PersonalizedControlPlane({
     if (!authClient.client) return;
     setIsSigningOut(true);
     setProfileError("");
-    const { error } = await authClient.client.auth.signOut();
-    if (error) {
-      setProfileError(error.message);
+    try {
+      const { error } = await authClient.client.auth.signOut();
+      if (error) {
+        setProfileError(error.message);
+        return;
+      }
+      window.location.replace("/login");
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Unable to sign out. Please try again.");
+    } finally {
       setIsSigningOut(false);
-      return;
     }
-    window.location.replace("/login");
   }
 
   function toggleSetupItem(id: string) {
@@ -168,7 +180,10 @@ export default function PersonalizedControlPlane({
     <section className="fp-personal-control" aria-labelledby="fp-personal-greeting">
       <header className="fp-personal-heading">
         <div>
-          <div className="fp-personal-eyebrow">YOUR CONTROL PLANE</div>
+          <div className="fp-personal-eyebrow-row">
+            <div className="fp-personal-eyebrow">YOUR CONTROL PLANE</div>
+            <span className="fp-personal-workspace-badge"><UserRound size={13} /> User-scoped workspace</span>
+          </div>
           <h1 id="fp-personal-greeting">Hey {userName}, let&apos;s configure your FaultPlane runtime</h1>
           <p>Connect your runtime, configure recovery, and keep your AI workloads resilient.</p>
         </div>

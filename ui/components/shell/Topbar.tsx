@@ -6,10 +6,10 @@ import { Bell, ChevronDown, Command, CreditCard, HelpCircle, KeyRound, LogOut, M
 import { createClient } from "@/lib/supabase/client";
 
 const destinations = [
-  ["Workspace home", "/workspace"], ["Dashboard", "/dashboard"], ["Clusters", "/clusters"], ["Workers", "/workers"], ["Workloads", "/workflows"],
+  ["Workspace home", "/workspace"], ["Dashboard", "/dashboard"], ["Clusters", "/clusters"], ["Workers", "/workers"], ["Workloads", "/workloads"],
   ["Recovery", "/recovery"], ["Recovery rules", "/recovery-rules"], ["Checkpoints", "/checkpoints"],
   ["Incidents", "/incidents"], ["Failure Lab", "/failure-lab"], ["Metrics", "/metrics"], ["Telemetry", "/telemetry"],
-  ["Team members", "/team"], ["API keys", "/api-keys"], ["Audit log", "/audit"], ["Billing", "/billing"], ["FaultPlane Pro", "/pro"], ["Settings", "/settings"],
+  ["Team members", "/team"], ["API keys", "/api-keys"], ["Integrations", "/integrations"], ["Audit log", "/audit"], ["Billing", "/billing"], ["FaultPlane Pro", "/pro"], ["Settings", "/settings"],
 ] as const;
 
 export default function Topbar() {

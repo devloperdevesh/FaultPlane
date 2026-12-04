@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Activity, ArrowRight, Boxes, FileText, Workflow } from "lucide-react";
 import {
   parseResourceList,
   parseResourceResponse,
@@ -15,6 +16,12 @@ const RESOURCE_LABELS: Record<ResourceKind, { singular: string; plural: string; 
   event: { singular: "Event", plural: "Events", path: "events" },
   report: { singular: "Report", plural: "Reports", path: "reports" },
 };
+const RESOURCE_ICONS = {
+  cluster: Boxes,
+  workload: Workflow,
+  event: Activity,
+  report: FileText,
+} as const;
 
 type Props = {
   kind: ResourceKind;
@@ -30,6 +37,7 @@ function responseError(payload: unknown, fallback: string): string {
 
 export default function ResourceList({ kind, description }: Props) {
   const resourceLabels = RESOURCE_LABELS[kind];
+  const ResourceIcon = RESOURCE_ICONS[kind];
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [name, setName] = useState("");
   const [resourceDescription, setResourceDescription] = useState("");
@@ -108,6 +116,7 @@ export default function ResourceList({ kind, description }: Props) {
         <label>
           Name
           <input
+            id="resource-name"
             required
             maxLength={160}
             value={name}
@@ -125,7 +134,7 @@ export default function ResourceList({ kind, description }: Props) {
             placeholder="Optional notes for your workspace"
           />
         </label>
-        <button type="submit" disabled={isCreating}>
+        <button className="fp-primary-button" type="submit" disabled={isCreating}>
           {isCreating ? "Saving..." : `Create ${resourceLabels.singular.toLowerCase()}`}
         </button>
       </form>
@@ -143,7 +152,16 @@ export default function ResourceList({ kind, description }: Props) {
         {isLoading ? (
           <p className="fp-resource-empty" role="status">Loading {resourceLabels.plural.toLowerCase()}…</p>
         ) : resources.length === 0 ? (
-          <p className="fp-resource-empty">No {resourceLabels.plural.toLowerCase()} yet. Create one above to get a permanent link.</p>
+          <div className="fp-resource-empty-state">
+            <span className="fp-empty-icon blue"><ResourceIcon size={20} /></span>
+            <div>
+              <h3>{kind === "cluster" ? "Your GPU workspace starts here" : `No ${resourceLabels.plural.toLowerCase()} yet`}</h3>
+              <p>{kind === "cluster" ? "Create your first cluster record to organize runtime setup in this workspace." : `Create your first ${resourceLabels.singular.toLowerCase()} to add it to this workspace.`}</p>
+            </div>
+            <button type="button" className="fp-primary-button" onClick={() => document.getElementById("resource-name")?.focus()}>
+              {kind === "cluster" ? "Create your first GPU cluster" : `Create your first ${resourceLabels.singular.toLowerCase()}`} <ArrowRight size={15} />
+            </button>
+          </div>
         ) : (
           <ul>
             {resources.map((resource) => (
