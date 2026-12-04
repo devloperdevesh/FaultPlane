@@ -76,4 +76,13 @@ describe("OAuth callback redirects", () => {
 
     expect(response.headers.get("location")).toBe("https://faultplane.test/login?error=auth_failed");
   });
+
+  it("returns to the login error state when the callback exchange throws", async () => {
+    mocks.exchangeCodeForSession.mockRejectedValue(new Error("network unavailable"));
+    const request = new Request("https://faultplane.test/auth/callback?code=mock-code");
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/login?error=auth_failed");
+  });
 });

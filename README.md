@@ -176,6 +176,23 @@ FaultPlane/
 └── docs/                # Architecture notes and setup guides
 ```
 
+## Control Plane OAuth Setup
+
+The Google and GitHub OAuth provider callbacks must both point to the Supabase Auth callback:
+
+```text
+https://taddcdbshtupkevouxbr.supabase.co/auth/v1/callback
+```
+
+In the Supabase project's **Authentication → URL Configuration**, add the Control Plane app callback URL to the redirect allowlist:
+
+```text
+https://<your-control-plane-domain>/auth/callback
+http://127.0.0.1:3000/auth/callback
+```
+
+Set the deployed Control Plane origin as the Supabase **Site URL**. The UI starts OAuth with its own `/auth/callback` URL; that route exchanges Supabase's authorization code for a session and redirects authenticated users to `/dashboard`. Keep the Supabase project URL and publishable/anon key in the deployment's public environment configuration; never commit key values.
+
 ## Security, Contributing & License
 
 | Resource         | Details                                                                                                                                  |
