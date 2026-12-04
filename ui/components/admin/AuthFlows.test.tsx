@@ -9,6 +9,7 @@ import PasswordUpdateForm from "@/components/settings/PasswordUpdateForm";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
+  createClient: vi.fn(),
   signInWithOAuth: vi.fn(),
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
@@ -22,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: mocks }),
+  createClient: mocks.createClient,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -77,6 +78,7 @@ function completeSignupForm(companyName = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.createClient.mockReturnValue({ auth: mocks });
   mocks.signInWithOAuth.mockResolvedValue({ error: null });
   mocks.signInWithPassword.mockResolvedValue({ error: null });
   mocks.signUp.mockResolvedValue({ data: { session: { access_token: "mock-token" } }, error: null });
@@ -98,7 +100,7 @@ afterEach(() => {
 });
 
 describe("Supabase authentication flows", () => {
-  it("initiates GitHub and Google OAuth with the dashboard callback", async () => {
+  it("initiates GitHub and Google OAuth with the direct auth callback", async () => {
     render(<AuthScreen mode="login" />);
 
     for (const [provider, label] of [["google", "Google"], ["github", "GitHub"]] as const) {
@@ -110,7 +112,7 @@ describe("Supabase authentication flows", () => {
       });
       expect(mocks.signInWithOAuth).toHaveBeenLastCalledWith({
         provider,
-        options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard` },
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
     }
   });
@@ -130,7 +132,8 @@ describe("Supabase authentication flows", () => {
       email: "person@example.com",
       password: "correct-horse-battery",
     });
-    expect(mocks.routerPush).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
   it("creates an account and routes to the dashboard when Supabase returns a session", async () => {
@@ -143,11 +146,12 @@ describe("Supabase authentication flows", () => {
       email: "new@example.com",
       password: "new-password-123",
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard`,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: { full_name: "New User", company_name: "Example Co" },
       },
     });
-    expect(mocks.routerPush).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
   it("requires legal consent before creating an account", async () => {
@@ -168,14 +172,20 @@ describe("Supabase authentication flows", () => {
     expect(container.querySelector('a[href="/login"]')?.textContent).toBe("Log In");
     expect(container.querySelector('a[href="https://faultplane-website.vercel.app/terms"]')?.textContent).toBe("Terms of Service");
     expect(container.querySelector('a[href="https://faultplane-website.vercel.app/privacy"]')?.textContent).toBe("Privacy Policy");
-    expect(container.querySelector('a[href="https://faultplane-website.vercel.app/"]')?.textContent).toBe("Back to website");
+    expect(container.querySelector(".fp-login-ecosystem")).not.toBeNull();
+    expect(container.querySelectorAll(".fp-login-ecosystem-mark")).toHaveLength(6);
+    expect(container.querySelector(".fp-login-footer")?.textContent).not.toContain("Built For Production AI Infrastructure");
+    expect(container.querySelector(".fp-login-footer")?.textContent).not.toContain("Back to website");
     expect(container.querySelector('input[name="fullName"]')).not.toBeNull();
     expect(container.querySelector('input[name="companyName"]')).not.toBeNull();
     expect(container.querySelector(".fp-login-brand strong")).toBeNull();
+    expect(container.querySelector<HTMLImageElement>(".fp-login-logo")?.getAttribute("src")).toBe(
+      "https://faultplane-website.vercel.app/_next/image?url=%2Flogo%2Flogo.png&w=96&q=75",
+    );
   });
 
-  it("preserves a protected destination through OAuth and email sign-in", async () => {
-    render(<AuthScreen mode="login" redirectPath="/clusters" />);
+  it("always lands on the dashboard after a successful email sign-in", async () => {
+    render(<AuthScreen mode="login" />);
     const githubButton = Array.from(container.querySelectorAll("button")).find((item) =>
       item.textContent?.includes("GitHub"),
     );
@@ -187,13 +197,13 @@ describe("Supabase authentication flows", () => {
 
     expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
       provider: "github",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fclusters` },
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
 
     setInput(container.querySelector<HTMLInputElement>('input[name="email"]')!, "person@example.com");
     setInput(container.querySelector<HTMLInputElement>('input[name="password"]')!, "correct-horse-battery");
     await submitForm();
-    expect(mocks.routerPush).toHaveBeenCalledWith("/clusters");
+    expect(mocks.routerReplace).toHaveBeenCalledWith("/dashboard");
   });
 
   it("confirms signup when email verification is required", async () => {
@@ -220,6 +230,19 @@ describe("Supabase authentication flows", () => {
     });
 
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("Provider unavailable");
+  });
+
+  it("explains why sign-in is disabled without exposing configuration details", () => {
+    mocks.createClient.mockImplementation(() => {
+      throw new Error("Supabase authentication is not configured.");
+    });
+    render(<AuthScreen mode="login" />);
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Sign-in is unavailable in this environment. The app owner needs to configure Supabase authentication.",
+    );
+    expect(container.textContent).not.toContain("Supabase authentication is not configured");
+    expect(container.querySelector<HTMLButtonElement>(".fp-login-oauth button")?.disabled).toBe(true);
   });
 
   it("shows a clear message for callback failures", () => {

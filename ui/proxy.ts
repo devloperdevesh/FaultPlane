@@ -3,8 +3,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabaseConfig } from '@/lib/supabase/config'
 
 const PUBLIC_PATHS = new Set([
-  '/login',
-  '/signup',
   '/forgot-password',
   '/auth/callback',
 ])
@@ -23,6 +21,8 @@ function withSecurityHeaders(response: NextResponse) {
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const isApiRequest = pathname === '/api' || pathname.startsWith('/api/')
+  const isRootPage = pathname === '/'
+  const isLoginOrSignup = pathname === '/login' || pathname === '/signup'
   const isSharedReportPage = /^\/share\/[^/]+$/.test(pathname)
   const isSharedReportAccessRequest =
     request.method === 'POST' && /^\/api\/share\/[^/]+\/access$/.test(pathname)
@@ -33,6 +33,39 @@ export async function proxy(request: NextRequest) {
     isSharedReportAccessRequest
   ) {
     return withSecurityHeaders(NextResponse.next({ request }))
+  }
+
+  if (isRootPage) {
+    return withSecurityHeaders(NextResponse.next({ request }))
+  }
+
+  if (isLoginOrSignup) {
+    let supabaseConfig: ReturnType<typeof getSupabaseConfig>
+    try {
+      supabaseConfig = getSupabaseConfig()
+    } catch {
+      return withSecurityHeaders(NextResponse.next({ request }))
+    }
+
+    const response = NextResponse.next({ request })
+    const supabase = createServerClient(
+      supabaseConfig.url,
+      supabaseConfig.anonKey,
+      {
+        cookies: {
+          getAll() { return request.cookies.getAll() },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+            cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+          },
+        },
+      },
+    )
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      return withSecurityHeaders(NextResponse.redirect(new URL('/dashboard', request.url)))
+    }
+    return withSecurityHeaders(response)
   }
 
   let supabaseConfig: ReturnType<typeof getSupabaseConfig>

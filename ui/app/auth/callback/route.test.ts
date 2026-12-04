@@ -19,7 +19,7 @@ describe("OAuth callback redirects", () => {
     });
   });
 
-  it("allows only same-origin internal destinations", async () => {
+  it("redirects callback sessions strictly to the dashboard", async () => {
     const request = new Request(
       "https://faultplane.test/auth/callback?code=mock-code&next=%2F%2Fevil.example",
     );
@@ -39,7 +39,7 @@ describe("OAuth callback redirects", () => {
     expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
   });
 
-  it("preserves safe internal destinations", async () => {
+  it("ignores a next parameter and redirects strictly to dashboard", async () => {
     const request = new Request(
       "https://faultplane.test/auth/callback?code=mock-code&next=%2Fdashboard",
     );
@@ -49,14 +49,14 @@ describe("OAuth callback redirects", () => {
     expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
   });
 
-  it("redirects password recovery back to the password update page", async () => {
+  it("redirects password recovery sessions strictly to the dashboard", async () => {
     const request = new Request(
       "https://faultplane.test/auth/callback?code=mock-code&next=%2Freset-password",
     );
 
     const response = await GET(request);
 
-    expect(response.headers.get("location")).toBe("https://faultplane.test/reset-password");
+    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
   });
 
   it("sends failed exchanges to the login error state", async () => {

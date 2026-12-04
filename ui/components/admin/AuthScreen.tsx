@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from "lucide-react";
+import { SiAnthropic, SiCrewai, SiLanggraph, SiLinux, SiVllm } from "react-icons/si";
+import { RiOpenaiFill } from "react-icons/ri";
 import { createClient } from "@/lib/supabase/client";
 
 const plusJakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap", variable: "--font-plus-jakarta" });
@@ -21,14 +23,34 @@ function initializeAuthClient() {
   }
 }
 
+function EcosystemMarks() {
+  const marks = [
+    { name: "OpenAI", icon: RiOpenaiFill, wordmark: "OpenAI" },
+    { name: "Anthropic", icon: SiAnthropic, wordmark: "Anthropic" },
+    { name: "vLLM", icon: SiVllm, wordmark: "vLLM" },
+    { name: "LangGraph", icon: SiLanggraph, wordmark: "LangGraph" },
+    { name: "CrewAI", icon: SiCrewai, wordmark: "CrewAI" },
+    { name: "Linux eBPF", icon: SiLinux, wordmark: "Linux eBPF" },
+  ];
+
+  return (
+    <div className="fp-login-ecosystem" aria-label="AI infrastructure ecosystem" role="list">
+      {marks.map(({ name, icon: Icon, wordmark }) => (
+        <span className="fp-login-ecosystem-mark" key={name} role="listitem" aria-label={name}>
+          <Icon aria-hidden="true" />
+          <span>{wordmark}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function LoginScreen({
   initialMode = "login",
   initialError,
-  redirectPath = "/dashboard",
 }: {
   initialMode?: "login" | "signup";
   initialError?: string;
-  redirectPath?: string;
 }) {
   const router = useRouter();
   const [authClient] = useState(initializeAuthClient);
@@ -43,10 +65,13 @@ function LoginScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [oauthProvider, setOauthProvider] = useState<"github" | "google" | null>(null);
   const [message, setMessage] = useState<{ type: "error" | "success"; text: string } | null>(
-    authClient.error
-      ? { type: "error", text: authClient.error }
-      : initialError
-        ? { type: "error", text: initialError }
+    initialError
+      ? { type: "error", text: initialError }
+      : !supabase
+        ? {
+            type: "error",
+            text: "Sign-in is unavailable in this environment. The app owner needs to configure Supabase authentication.",
+          }
         : null,
   );
 
@@ -56,11 +81,9 @@ function LoginScreen({
     setMessage(null);
 
     try {
-      const callbackUrl = new URL("/auth/callback", window.location.origin);
-      callbackUrl.searchParams.set("next", redirectPath);
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: callbackUrl.toString() },
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) setMessage({ type: "error", text: error.message });
     } catch (error) {
@@ -89,13 +112,11 @@ function LoginScreen({
 
     try {
       if (isCreatingAccount) {
-        const callbackUrl = new URL("/auth/callback", window.location.origin);
-        callbackUrl.searchParams.set("next", redirectPath);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: callbackUrl.toString(),
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: {
               full_name: fullName.trim(),
               company_name: companyName.trim(),
@@ -108,7 +129,7 @@ function LoginScreen({
           return;
         }
         if (data.session) {
-          router.push(redirectPath);
+          router.replace("/dashboard");
         } else {
           setMessage({
             type: "success",
@@ -123,7 +144,7 @@ function LoginScreen({
         setMessage({ type: "error", text: error.message });
         return;
       }
-      router.push(redirectPath);
+      router.replace("/dashboard");
     } catch (error) {
       setMessage({
         type: "error",
@@ -137,19 +158,19 @@ function LoginScreen({
   return (
     <main className={`fp-login-page ${plusJakarta.variable}`}>
       <div className="fp-login-page-bar" aria-hidden="true" />
+      <div className="fp-login-aura" aria-hidden="true" />
       <div className="fp-login-grid" aria-hidden="true" />
       <section className="fp-login-center">
         <div className="fp-login-card-frame">
           <div className="fp-login-card">
             <header className="fp-login-header">
               <div className="fp-login-brand">
-                <Image
-                  src="/icon.png"
-                  alt=""
-                  width={64}
-                  height={64}
-                  className="fp-login-logo rounded-2xl shadow-2xs ring-1 ring-zinc-200/80"
-                  priority
+                <img
+                  className="fp-login-logo"
+                  src="https://faultplane-website.vercel.app/_next/image?url=%2Flogo%2Flogo.png&w=96&q=75"
+                  alt="FaultPlane"
+                  width={34}
+                  height={34}
                 />
               </div>
               <h1>{isCreatingAccount ? "Create your account" : "Welcome back!"}</h1>
@@ -305,11 +326,7 @@ function LoginScreen({
         </div>
       </section>
       <footer className="fp-login-footer">
-        <strong>Built For Production AI Infrastructure</strong>
-        <span>OpenAI Compatible <i /> Anthropic SDK <i /> vLLM &amp; TGI <i /> Linux Kernel Ready</span>
-        <a className="fp-login-site-link" href="https://faultplane-website.vercel.app/" target="_blank" rel="noopener noreferrer">
-          Back to website
-        </a>
+        <EcosystemMarks />
       </footer>
     </main>
   );
@@ -370,6 +387,7 @@ function RecoveryScreen({ mode }: { mode: "reset" | "update" }) {
   return (
     <main className={`fp-login-page ${plusJakarta.variable}`}>
       <div className="fp-login-page-bar" aria-hidden="true" />
+      <div className="fp-login-aura" aria-hidden="true" />
       <div className="fp-login-grid" aria-hidden="true" />
       <section className="fp-login-center">
         <div className="fp-login-card-frame">
@@ -438,11 +456,7 @@ function RecoveryScreen({ mode }: { mode: "reset" | "update" }) {
       </section>
       {!isUpdatingPassword && (
         <footer className="fp-login-footer">
-          <strong>Built For Production AI Infrastructure</strong>
-          <span>OpenAI Compatible <i /> Anthropic SDK <i /> vLLM &amp; TGI <i /> Linux Kernel Ready</span>
-          <a className="fp-login-site-link" href="https://faultplane-website.vercel.app/" target="_blank" rel="noopener noreferrer">
-            Back to website
-          </a>
+          <EcosystemMarks />
         </footer>
       )}
     </main>
@@ -452,14 +466,12 @@ function RecoveryScreen({ mode }: { mode: "reset" | "update" }) {
 export default function AuthScreen({
   mode,
   authError,
-  redirectPath,
 }: {
   mode: "login" | "signup" | "reset" | "update";
   authError?: string;
-  redirectPath?: string;
 }) {
   if (mode === "login" || mode === "signup") {
-    return <LoginScreen key={mode} initialMode={mode} initialError={authError} redirectPath={redirectPath} />;
+    return <LoginScreen key={mode} initialMode={mode} initialError={authError} />;
   }
 
   return <RecoveryScreen mode={mode} />;
