@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("resource_records")
     .select(RESOURCE_COLUMNS)
+    .eq("owner_id", authorization.user.id)
     .order("created_at", { ascending: false })
     .limit(100);
   if (requestedKind && isResourceKind(requestedKind)) {

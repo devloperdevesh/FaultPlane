@@ -36,7 +36,7 @@ export default function Topbar() {
   const [notifications, setNotifications] = useState<string[]>(["Demo workspace connected", "Recovery policy updated", "Weekly runtime report is ready"]);
   const [profileName, setProfileName] = useState("Workspace owner");
   const [profileEmail, setProfileEmail] = useState("");
-  const [signOutError, setSignOutError] = useState(authClient.error);
+  const [signOutError, setSignOutError] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
   const results = useMemo(() => destinations.filter(([label]) => label.toLowerCase().includes(query.toLowerCase())).slice(0, 7), [query]);
 
@@ -55,6 +55,20 @@ export default function Topbar() {
 
   useEffect(() => {
     if (!supabase) return;
+
+    if (typeof supabase.auth.getUser === "function") {
+      void supabase.auth.getUser().then(({ data, error }) => {
+        if (error) return;
+        const user = data.user;
+        const metadataName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+        setProfileName(
+          typeof metadataName === "string" && metadataName.trim()
+            ? metadataName.trim()
+            : user?.email?.split("@")[0] || "Workspace owner",
+        );
+        setProfileEmail(user?.email ?? "");
+      });
+    }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
@@ -75,7 +89,7 @@ export default function Topbar() {
   const go = (href: string) => { router.push(href); setSearchOpen(false); setProfileOpen(false); setMobileNav(false); setQuery(""); };
   const signOut = async () => {
     if (!supabase) {
-      setSignOutError("Supabase authentication is not configured.");
+      setSignOutError("");
       return;
     }
     setIsSigningOut(true);

@@ -140,14 +140,44 @@ describe("proxy authentication", () => {
     expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
-  it("requires a verified user for the site root", async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null } });
+  it("lets root auth handling run without requiring Supabase configuration", async () => {
+    mocks.getSupabaseConfig.mockImplementation(() => {
+      throw new Error("missing config");
+    });
 
     const response = await proxy(new NextRequest("https://faultplane.test/"));
 
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("https://faultplane.test/login");
-    expect(mocks.getUser).toHaveBeenCalledOnce();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("forwards root auth codes without exchanging or protecting them in proxy", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await proxy(new NextRequest("https://faultplane.test/?code=mock-code"));
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("redirects authenticated users away from login and signup", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-123" } } });
+
+    for (const path of ["/login", "/signup"]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    }
+  });
+
+  it("allows unauthenticated users to view login and signup", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+
+    for (const path of ["/login", "/signup"]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    }
   });
 
   it("requires a verified user for password update pages", async () => {
