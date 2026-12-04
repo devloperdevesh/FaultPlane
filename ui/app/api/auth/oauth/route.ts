@@ -7,12 +7,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
   }
 
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const resolvedOrigin = forwardedHost ? `https://${forwardedHost}` : request.nextUrl.origin;
+  const requestedRedirectTo = request.nextUrl.searchParams.get("redirectTo");
+  const callbackUrl = `${resolvedOrigin}/auth/callback`;
+  const redirectTo = requestedRedirectTo === callbackUrl ? requestedRedirectTo : callbackUrl;
+
   try {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: new URL("/auth/callback", request.url).toString(),
+        redirectTo,
         skipBrowserRedirect: true,
       },
     });

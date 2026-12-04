@@ -105,6 +105,19 @@ describe("Supabase authentication flows", () => {
     expect(container.querySelector('[name="provider"][value="github"]')).not.toBeNull();
   });
 
+  it("passes the current browser origin as the OAuth callback URL", () => {
+    render(<AuthScreen mode="signup" />);
+    const oauthForm = container.querySelector<HTMLFormElement>(".fp-login-oauth");
+
+    act(() => {
+      oauthForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(container.querySelector<HTMLInputElement>('input[name="redirectTo"]')?.value).toBe(
+      `${window.location.origin}/auth/callback`,
+    );
+  });
+
   it("signs in with email and password and routes to the dashboard", async () => {
     render(<AuthScreen mode="login" />);
     const email = container.querySelector<HTMLInputElement>('input[name="email"]');

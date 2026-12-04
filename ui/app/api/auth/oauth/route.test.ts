@@ -35,6 +35,30 @@ describe("server OAuth redirects", () => {
     expect(response.headers.get("location")).toBe("https://provider.test/oauth");
   });
 
+  it.each(["google", "github"] as const)("uses the browser callback origin for %s", async (provider) => {
+    const response = await GET(
+      new NextRequest(
+        `https://faultplane.test/api/auth/oauth?provider=${provider}&redirectTo=https%3A%2F%2Ffaultplane.test%2Fauth%2Fcallback`,
+      ),
+    );
+
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({
+      provider,
+      options: expect.objectContaining({ redirectTo: "https://faultplane.test/auth/callback" }),
+    }));
+    expect(response.headers.get("location")).toBe("https://provider.test/oauth");
+  });
+
+  it("uses the forwarded HTTPS host on Vercel", async () => {
+    await GET(new NextRequest("https://localhost:3000/api/auth/oauth?provider=google", {
+      headers: { "x-forwarded-host": "faultplane.vercel.app" },
+    }));
+
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ redirectTo: "https://faultplane.vercel.app/auth/callback" }),
+    }));
+  });
+
   it("rejects unsupported providers", async () => {
     const response = await GET(
       new NextRequest("https://faultplane.test/api/auth/oauth?provider=other"),

@@ -134,7 +134,18 @@ function LoginScreen({
               <p>{isCreatingAccount ? "Create an account to access your Control Plane" : "Sign in to access your Control Plane"}</p>
             </header>
 
-            <form className="fp-login-oauth" action="/api/auth/oauth" method="get">
+            <form
+              className="fp-login-oauth"
+              action="/api/auth/oauth"
+              method="get"
+              onSubmit={(event) => {
+                const redirectInput = event.currentTarget.querySelector<HTMLInputElement>('input[name="redirectTo"]');
+                if (redirectInput) {
+                  redirectInput.value = `${window.location.origin}/auth/callback`;
+                }
+              }}
+            >
+              <input type="hidden" name="redirectTo" />
               <button type="submit" name="provider" value="google" disabled={!authAvailable || isSubmitting}>
                 <svg viewBox="0 0 48 48" aria-hidden="true">
                   <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
