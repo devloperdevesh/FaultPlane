@@ -387,13 +387,13 @@ body:has(.fp-login-page){overflow:auto;background:#FAFAFA;color:#18181b}
 .fp-login-page{background:#FAF9F6}
 .fp-login-page-bar{display:none}
 .fp-login-aura{position:absolute;z-index:-10;inset:0;pointer-events:none;background:radial-gradient(ellipse at 16% 12%,rgba(26,115,232,.08),transparent 42%),radial-gradient(ellipse at 86% 76%,rgba(52,168,83,.06),transparent 40%)}
-.fp-login-grid{display:none}
+.fp-login-grid{display:block}
 .fp-login-page-bar{height:3px;background:linear-gradient(90deg,#1A73E8,#34A853)}
-.fp-login-card-frame{width:min(430px,100%);padding:0;border-radius:20px;background:transparent;box-shadow:0 22px 58px rgba(34,60,92,.07)}
-.fp-login-card{border:1px solid rgba(226,228,232,.78);border-radius:20px;background:rgba(255,255,255,.86);box-shadow:0 8px 26px rgba(47,55,72,.025);backdrop-filter:blur(16px)}
+.fp-login-card-frame{width:min(434px,100%);padding:1.5px;border-radius:18px;background:linear-gradient(135deg,#1A73E8 0%,#EA4335 34%,#FBBC04 68%,#34A853 100%);box-shadow:0 22px 58px rgba(34,60,92,.07)}
+.fp-login-card{border:1px solid rgba(255,255,255,.82);border-radius:16.5px;background:linear-gradient(145deg,rgba(248,249,255,.96),rgba(255,248,245,.94) 56%,rgba(246,252,247,.96));box-shadow:0 8px 26px rgba(47,55,72,.025);backdrop-filter:blur(16px)}
 .fp-login-brand{gap:8px!important;margin-bottom:6px!important}
 .fp-login-brand strong{font-size:17px!important;font-weight:800!important;letter-spacing:-.04em!important}
-.fp-login-logo{width:34px!important;height:34px!important;display:block;object-fit:contain;object-position:center;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.fp-login-logo{width:64px!important;height:64px!important;display:block;object-fit:contain;object-position:center;padding:5px;border:1px solid rgba(228,228,231,.85)!important;border-radius:18px!important;background:#fff!important;box-shadow:0 8px 20px rgba(26,115,232,.12)!important}
 .fp-login-header h1{margin-top:10px;font-size:23px}
 .fp-login-header p{color:#74809a}
 .fp-login-submit{border-radius:999px;background:#1A73E8;box-shadow:0 7px 17px rgba(26,115,232,.21)}
@@ -623,4 +623,44 @@ html,body{
   .fp-login-ecosystem-mark[aria-label="LangGraph"]>span,
   .fp-login-ecosystem-mark[aria-label="CrewAI"]>span,
   .fp-login-ecosystem-mark[aria-label="Linux eBPF"]>span{font-size:9px}
+}
+
+.fp-login-page{
+  background:
+    radial-gradient(ellipse at 8% 12%,rgba(89,153,255,.18),transparent 46%),
+    radial-gradient(ellipse at 52% 100%,rgba(255,215,118,.2),transparent 48%),
+    #fafafa;
+}
+.fp-login-aura{
+  background:
+    radial-gradient(ellipse at 8% 12%,rgba(26,115,232,.08),transparent 46%),
+    radial-gradient(ellipse at 52% 100%,rgba(245,190,67,.08),transparent 48%);
+}
+.fp-login-grid{
+  background-image:radial-gradient(circle,rgba(49,72,106,.16) .8px,transparent 1px);
+  background-size:20px 20px;
+  opacity:.48;
+}
+.fp-login-footer{
+  min-height:142px;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:20px;
+  padding:22px 24px 27px;
+}
+.fp-login-ecosystem-label{
+  width:min(100%,980px);
+  color:#747b88;
+  text-align:right;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:9px;
+  font-weight:650;
+  letter-spacing:1.55px;
+}
+.fp-login-ecosystem{justify-content:center;gap:46px}
+@media(max-width:560px){
+  .fp-login-footer{min-height:128px;gap:12px;padding:17px 10px 20px}
+  .fp-login-ecosystem-label{text-align:center;font-size:8px;letter-spacing:1.2px}
+  .fp-login-ecosystem{gap:13px 5px}
 }

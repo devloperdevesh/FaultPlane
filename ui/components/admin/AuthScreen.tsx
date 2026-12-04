@@ -326,6 +326,7 @@ function LoginScreen({
         </div>
       </section>
       <footer className="fp-login-footer">
+        <span className="fp-login-ecosystem-label">AI INFRASTRUCTURE ECOSYSTEM</span>
         <EcosystemMarks />
       </footer>
     </main>
@@ -456,6 +457,7 @@ function RecoveryScreen({ mode }: { mode: "reset" | "update" }) {
       </section>
       {!isUpdatingPassword && (
         <footer className="fp-login-footer">
+          <span className="fp-login-ecosystem-label">AI INFRASTRUCTURE ECOSYSTEM</span>
           <EcosystemMarks />
         </footer>
       )}
