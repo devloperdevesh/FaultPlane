@@ -7,6 +7,7 @@ import {
   isEncryptedAuthCookie,
   isSupabaseAuthCookie,
 } from '@/lib/supabase/encryptedCookies'
+import { isLocalDevelopmentHost } from '@/lib/auth/localDevelopment'
 
 const PUBLIC_PATHS = new Set([
   '/forgot-password',
@@ -21,6 +22,23 @@ const PUBLIC_API_PATHS = new Set([
 ])
 
 const PUBLIC_ASSET_PATHS = new Set(['/icon.png'])
+
+const LOCAL_DEVELOPMENT_PATHS = new Set([
+  '/dashboard',
+  '/clusters',
+  '/workers',
+  '/checkpoints',
+  '/api-keys',
+  '/billing',
+  '/telemetry',
+  '/events',
+  '/settings',
+  '/api/runtime/status',
+  '/api/runtime-api-keys',
+  '/api/resources',
+  '/api/auth/session',
+  '/api/auth/sign-out',
+])
 
 function withSecurityHeaders(response: NextResponse, request: NextRequest) {
   request.cookies.getAll().forEach(({ name, value }) => {
@@ -58,6 +76,13 @@ export async function proxy(request: NextRequest) {
     PUBLIC_ASSET_PATHS.has(pathname) ||
     isSharedReportPage ||
     isSharedReportAccessRequest
+  ) {
+    return withSecurityHeaders(NextResponse.next({ request }), request)
+  }
+
+  if (
+    LOCAL_DEVELOPMENT_PATHS.has(pathname)
+    && isLocalDevelopmentHost(request.headers.get('host') ?? request.nextUrl.host)
   ) {
     return withSecurityHeaders(NextResponse.next({ request }), request)
   }

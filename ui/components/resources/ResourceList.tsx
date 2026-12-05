@@ -22,6 +22,7 @@ const RESOURCE_ICONS = {
   event: Activity,
   report: FileText,
 } as const;
+const LOCAL_RESOURCE_STORAGE_PREFIX = "faultplane:local-resources:";
 
 type Props = {
   kind: ResourceKind;
@@ -35,6 +36,36 @@ function responseError(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+function isLocalFallback(payload: unknown): boolean {
+  return Boolean(
+    payload
+    && typeof payload === "object"
+    && "fallback" in payload
+    && payload.fallback === true,
+  );
+}
+
+function readLocalResources(kind: ResourceKind): ResourceRecord[] {
+  const stored = localStorage.getItem(`${LOCAL_RESOURCE_STORAGE_PREFIX}${kind}`);
+  if (stored === null) return [];
+
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    throw new Error("Saved local resources are unreadable. Clear this browser's local workspace data to continue.");
+  }
+  const records = parseResourceList({ resources: value });
+  if (!records || records.some((resource) => resource.kind !== kind)) {
+    throw new Error("Saved local resources are invalid. Clear this browser's local workspace data to continue.");
+  }
+  return records;
+}
+
+function saveLocalResources(kind: ResourceKind, resources: ResourceRecord[]) {
+  localStorage.setItem(`${LOCAL_RESOURCE_STORAGE_PREFIX}${kind}`, JSON.stringify(resources));
+}
+
 export default function ResourceList({ kind, description }: Props) {
   const resourceLabels = RESOURCE_LABELS[kind];
   const ResourceIcon = RESOURCE_ICONS[kind];
@@ -44,6 +75,7 @@ export default function ResourceList({ kind, description }: Props) {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState("");
+  const [localFallback, setLocalFallback] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,9 +89,15 @@ export default function ResourceList({ kind, description }: Props) {
         if (!response.ok) {
           throw new Error(responseError(payload, `Could not load ${resourceLabels.plural.toLowerCase()}.`));
         }
+        if (isLocalFallback(payload)) {
+          setResources(readLocalResources(kind));
+          setLocalFallback(true);
+          return;
+        }
         const records = parseResourceList(payload);
         if (!records) throw new Error("The server returned an invalid resource list.");
         setResources(records);
+        setLocalFallback(false);
       } catch (caught) {
         if (!controller.signal.aborted) {
           setError(caught instanceof Error ? caught.message : "Could not load resources.");
@@ -91,7 +129,14 @@ export default function ResourceList({ kind, description }: Props) {
       if (!resource || resource.kind !== kind) {
         throw new Error("The server returned an invalid resource.");
       }
-      setResources((current) => [resource, ...current]);
+      if (isLocalFallback(payload)) {
+        const updated = [resource, ...readLocalResources(kind).filter((item) => item.id !== resource.id)];
+        saveLocalResources(kind, updated);
+        setResources(updated);
+        setLocalFallback(true);
+      } else {
+        setResources((current) => [resource, ...current]);
+      }
       setName("");
       setResourceDescription("");
     } catch (caught) {
@@ -145,7 +190,7 @@ export default function ResourceList({ kind, description }: Props) {
         <header>
           <div>
             <h2>Your {resourceLabels.plural.toLowerCase()}</h2>
-            <p>These records are stored in your authenticated workspace.</p>
+            <p>{localFallback ? "Saved in this browser during local development." : "These records are stored in your authenticated workspace."}</p>
           </div>
           {!isLoading && <span>{resources.length} total</span>}
         </header>
