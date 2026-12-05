@@ -122,14 +122,14 @@ function LoginScreen({
       <div className="fp-login-page-bar" aria-hidden="true" />
       <div className="fp-login-aura" aria-hidden="true" />
       <div className="fp-login-grid" aria-hidden="true" />
-      <section className="fp-login-center">
+      <section className="fp-login-center" aria-labelledby="auth-title">
         <div className="fp-login-card-frame">
           <div className="fp-login-card">
             <header className="fp-login-header">
               <div className="fp-login-brand">
-                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" priority />
+                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" preload />
               </div>
-              <h1>{isCreatingAccount ? "Create your account" : "Welcome back!"}</h1>
+              <h1 id="auth-title">{isCreatingAccount ? "Create your account" : "Welcome back"}</h1>
               <p>{isCreatingAccount ? "Create an account to access your Control Plane" : "Sign in to access your Control Plane"}</p>
             </header>
 
@@ -145,31 +145,32 @@ function LoginScreen({
               }}
             >
               <input type="hidden" name="redirectTo" />
-              <button type="submit" name="provider" value="google" disabled={!isServerAuthReady || isSubmitting}>
+              <button type="submit" name="provider" value="google" aria-describedby={!isServerAuthReady ? "auth-status" : undefined} disabled={!isServerAuthReady || isSubmitting}>
                 <svg viewBox="0 0 48 48" aria-hidden="true">
                   <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
                   <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
                   <path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4V15H5.8a20 20 0 0 0 0 17.9l6.8-5.2Z" />
                   <path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4a20 20 0 0 0-18.2 11l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z" />
                 </svg>
-                Google
+                Continue with Google
               </button>
-              <button type="submit" name="provider" value="github" disabled={!isServerAuthReady || isSubmitting}>
+              <button type="submit" name="provider" value="github" aria-describedby={!isServerAuthReady ? "auth-status" : undefined} disabled={!isServerAuthReady || isSubmitting}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.08c-3.1.67-3.76-1.32-3.76-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.7.08-.69.08-.69 1.12.08 1.71 1.15 1.71 1.15 1 .1.77 2.45 3.74 1.76.1-.72.39-1.22.7-1.5-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.43 3.04-1.14 3.04-1.14.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3.01 0 4.29-2.61 5.23-5.1 5.5.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
                 </svg>
-                GitHub
+                Continue with GitHub
               </button>
             </form>
 
-            <div className="fp-login-divider"><span>or</span></div>
+            <div className="fp-login-divider"><span>Or continue with email</span></div>
 
             <form className="fp-login-form" onSubmit={submit}>
               {isCreatingAccount && (
-                <label>
-                  Full Name<span className="fp-login-required">*</span>
+                <div className="fp-login-field">
+                  <label htmlFor="auth-full-name">Full Name<span className="fp-login-required" aria-hidden="true">*</span></label>
                   <span className="fp-login-input-wrap">
                     <input
+                      id="auth-full-name"
                       type="text"
                       name="fullName"
                       autoComplete="name"
@@ -179,14 +180,15 @@ function LoginScreen({
                       placeholder="Enter your full name"
                     />
                   </span>
-                </label>
+                </div>
               )}
 
-              <label>
-                Email Address<span className="fp-login-required">*</span>
+              <div className="fp-login-field">
+                <label htmlFor="auth-email">Work email<span className="fp-login-required" aria-hidden="true">*</span></label>
                 <span className="fp-login-input-wrap">
                   <Mail size={16} aria-hidden="true" />
                   <input
+                    id="auth-email"
                     type="email"
                     name="email"
                     autoComplete="email"
@@ -196,13 +198,14 @@ function LoginScreen({
                     placeholder="Enter your email address"
                   />
                 </span>
-              </label>
+              </div>
 
-              <label>
-                Password<span className="fp-login-required">*</span>
+              <div className="fp-login-field">
+                <label htmlFor="auth-password">Password<span className="fp-login-required" aria-hidden="true">*</span></label>
                 <span className="fp-login-input-wrap">
                   <LockKeyhole size={16} aria-hidden="true" />
                   <input
+                    id="auth-password"
                     type={showPassword ? "text" : "password"}
                     name="password"
                     autoComplete={isCreatingAccount ? "new-password" : "current-password"}
@@ -217,19 +220,20 @@ function LoginScreen({
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
+                    aria-controls="auth-password"
                   >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                   </button>
                 </span>
-              </label>
+              </div>
 
               {isCreatingAccount && (
                 <>
-                  <label>
-                    Company Name <span className="fp-login-optional">(Optional)</span>
+                  <div className="fp-login-field">
+                    <label htmlFor="auth-company">Company Name <span className="fp-login-optional">(Optional)</span></label>
                     <span className="fp-login-input-wrap">
                       <input
+                        id="auth-company"
                         type="text"
                         name="companyName"
                         autoComplete="organization"
@@ -238,7 +242,7 @@ function LoginScreen({
                         placeholder="Enter your company name"
                       />
                     </span>
-                  </label>
+                  </div>
                   <label className="fp-login-consent">
                     <input
                       type="checkbox"
@@ -267,18 +271,18 @@ function LoginScreen({
                 </div>
               )}
 
-            <button className="fp-login-submit" type="submit" disabled={!isServerAuthReady || isSubmitting}>
-              {isSubmitting ? (
-                <><LoaderCircle size={16} className="fp-login-spinner" /> {isCreatingAccount ? "Creating account..." : "Signing in..."}</>
-              ) : (
-                isCreatingAccount ? "Sign Up Now" : "Log In"
-              )}
-              {!isSubmitting && <ArrowRight size={15} />}
-            </button>
+              <button className="fp-login-submit" type="submit" aria-describedby={!isServerAuthReady ? "auth-status" : undefined} disabled={!isServerAuthReady || isSubmitting}>
+                {isSubmitting ? (
+                  <><LoaderCircle size={16} className="fp-login-spinner" aria-hidden="true" /> {isCreatingAccount ? "Creating account..." : "Signing in..."}</>
+                ) : (
+                  isCreatingAccount ? "Sign Up Now" : "Sign in"
+                )}
+                {!isSubmitting && <ArrowRight size={15} aria-hidden="true" />}
+              </button>
             </form>
 
             {message && (
-              <p className={`fp-login-message ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
+              <p id="auth-status" className={`fp-login-message ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
                 {message.text}
               </p>
             )}
@@ -347,14 +351,14 @@ function RecoveryScreen({ mode, isServerAuthReady }: { mode: "reset" | "update";
       <div className="fp-login-page-bar" aria-hidden="true" />
       <div className="fp-login-aura" aria-hidden="true" />
       <div className="fp-login-grid" aria-hidden="true" />
-      <section className="fp-login-center">
+      <section className="fp-login-center" aria-labelledby="auth-title">
         <div className="fp-login-card-frame">
           <div className="fp-login-card">
             <header className="fp-login-header">
               <div className="fp-login-brand fp-reset-brand">
-                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" priority />
+                <Image src="/icon.png" alt="FaultPlane logo" width={44} height={44} className="fp-login-logo" preload />
               </div>
-              <h1>{isUpdatingPassword ? "Choose a new password" : "Reset your password"}</h1>
+              <h1 id="auth-title">{isUpdatingPassword ? "Choose a new password" : "Reset your password"}</h1>
               <p>
                 {isUpdatingPassword
                   ? "Create a new password for your account."
@@ -364,37 +368,37 @@ function RecoveryScreen({ mode, isServerAuthReady }: { mode: "reset" | "update";
             <form className="fp-login-form" onSubmit={submit}>
               {isUpdatingPassword ? (
                 <>
-                  <label>
-                    New password
+                  <div className="fp-login-field">
+                    <label htmlFor="auth-new-password">New password</label>
                     <span className="fp-login-input-wrap">
                       <LockKeyhole size={16} aria-hidden="true" />
-                      <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
+                      <input id="auth-new-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
                     </span>
-                  </label>
-                  <label>
-                    Confirm password
+                  </div>
+                  <div className="fp-login-field">
+                    <label htmlFor="auth-confirm-password">Confirm password</label>
                     <span className="fp-login-input-wrap">
                       <LockKeyhole size={16} aria-hidden="true" />
-                      <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your password" />
+                      <input id="auth-confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your password" />
                     </span>
-                  </label>
+                  </div>
                 </>
               ) : (
-                <label>
-                  Email Address<span className="fp-login-required">*</span>
+                <div className="fp-login-field">
+                  <label htmlFor="auth-recovery-email">Work email<span className="fp-login-required" aria-hidden="true">*</span></label>
                   <span className="fp-login-input-wrap">
                     <Mail size={16} aria-hidden="true" />
-                    <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email address" />
+                    <input id="auth-recovery-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email address" />
                   </span>
-                </label>
+                </div>
               )}
-              <button className="fp-login-submit" type="submit" disabled={!isServerAuthReady || isSubmitting}>
+              <button className="fp-login-submit" type="submit" aria-describedby={!isServerAuthReady ? "auth-status" : undefined} disabled={!isServerAuthReady || isSubmitting}>
                 {isSubmitting ? "Please wait..." : isUpdatingPassword ? "Update password" : "Send Reset Link"}
-                {!isSubmitting && <ArrowRight size={15} />}
+                {!isSubmitting && <ArrowRight size={15} aria-hidden="true" />}
               </button>
             </form>
             {message && (
-              <p className={`fp-login-message ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
+              <p id="auth-status" className={`fp-login-message ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
                 {message.text}
               </p>
             )}
