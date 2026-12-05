@@ -4,12 +4,34 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getSupabaseConfig: vi.fn(),
+  refreshCookies: false,
 }));
 
 vi.mock("server-only", () => ({}));
 
 vi.mock("@supabase/ssr", () => ({
-  createServerClient: vi.fn(() => ({ auth: { getUser: mocks.getUser } })),
+  createServerClient: vi.fn((
+    _url: string,
+    _anonKey: string,
+    options: {
+      cookies: {
+        setAll: (cookies: Array<{ name: string; value: string; options?: { path?: string; httpOnly?: boolean } }>) => void;
+      };
+    },
+  ) => ({
+    auth: {
+      getUser: async () => {
+        if (mocks.refreshCookies) {
+          options.cookies.setAll([{
+            name: "sb-project-auth-token",
+            value: "fp1_refreshed",
+            options: { path: "/", httpOnly: true },
+          }]);
+        }
+        return mocks.getUser();
+      },
+    },
+  })),
 }));
 
 vi.mock("@/lib/supabase/config", () => ({
@@ -28,6 +50,7 @@ import { proxy } from "../../proxy";
 describe("proxy authentication", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.refreshCookies = false;
     mocks.getSupabaseConfig.mockReturnValue({ url: "https://project.supabase.co", anonKey: "public-key" });
   });
 
@@ -236,6 +259,16 @@ describe("proxy authentication", () => {
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
     }
+  });
+
+  it("preserves refreshed session cookies when redirecting authenticated login pages", async () => {
+    mocks.refreshCookies = true;
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-123" } } });
+
+    const response = await proxy(new NextRequest("https://faultplane.test/login"));
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.cookies.get("sb-project-auth-token")?.value).toBe("fp1_refreshed");
   });
 
   it("allows unauthenticated users to view login and signup", async () => {

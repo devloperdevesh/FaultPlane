@@ -10,6 +10,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
+  locationAssign: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
 }));
@@ -75,6 +76,16 @@ function completeSignupForm(companyName = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  const actualWindow = window;
+  vi.stubGlobal("window", new Proxy(actualWindow, {
+    get(target, property) {
+      if (property === "location") {
+        return { origin: target.location.origin, assign: mocks.locationAssign };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }));
   mocks.fetch.mockImplementation(async (input: RequestInfo | URL) => {
     if (String(input) === "/api/auth/session") {
       return mockResponse({ user: { id: "user-1", name: "Example Person", email: "person@example.com" } });
@@ -133,7 +144,8 @@ describe("Supabase authentication flows", () => {
       method: "POST",
       body: JSON.stringify({ email: "person@example.com", password: "correct-horse-battery" }),
     }));
-    expect(mocks.routerReplace).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.locationAssign).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).not.toHaveBeenCalledWith("/dashboard");
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
@@ -152,7 +164,8 @@ describe("Supabase authentication flows", () => {
         companyName: "Example Co",
       }),
     }));
-    expect(mocks.routerReplace).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.locationAssign).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).not.toHaveBeenCalledWith("/dashboard");
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
@@ -191,7 +204,11 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("Check your email");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Check your email inbox to confirm your account, then log in.",
+    );
+    expect(container.querySelector('[role="status"]')?.className).toContain("success");
+    expect(mocks.locationAssign).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 

@@ -6,11 +6,12 @@
 - Global command search (`Ctrl/Cmd + K`), theme toggle (persisted in local storage), profile menu, notification panel and responsive mobile navigation.
 - Expanded dashboard with explicit Demo / Runtime modes. Demo figures are marked as illustrative; runtime mode reads the existing `/api/metrics` endpoint and does not silently substitute demo metrics when the API is unavailable.
 - New frontend routes: `/clusters`, `/account`, `/team`, `/api-keys`, `/audit`, `/billing`, `/integrations`, `/incidents`, `/recovery-rules`, `/failure-lab`, `/login`, `/signup`, `/forgot-password`.
+- Successful email/password login and signup navigate to `/dashboard` after session establishment; OAuth callback redirects carry the encrypted Supabase session cookies.
 - Basic page-level filtering and local preview row creation for administrative screens.
 - Reduced-motion-friendly, responsive CSS transitions and layout behavior.
 
 ## Important integration boundary
-This ZIP is a frontend update. It does **not** create a secure identity provider, database, payment processor, entitlement server, API-key vault, audit persistence, team invitation delivery, Kubernetes agent, or recovery engine. Authentication forms deliberately explain that an identity provider is not configured. Sign-out is not represented as a successful operation. Administrative row creation is a local preview only and explicitly says it is not persisted.
+This ZIP is a frontend update. It does **not** create a secure identity provider, database, payment processor, entitlement server, API-key vault, audit persistence, team invitation delivery, Kubernetes agent, or recovery engine. Authentication is available when an external Supabase project is configured; server-side routes manage encrypted session cookies and sign-out. Administrative row creation is a local preview only and explicitly says it is not persisted.
 
 Before production use, implement and test:
 1. Server-side authentication, secure cookies, CSRF protections, password reset, MFA and session revocation.

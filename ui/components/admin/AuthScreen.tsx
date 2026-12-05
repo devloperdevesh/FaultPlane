@@ -53,7 +53,6 @@ function LoginScreen({
   initialError?: string;
   isServerAuthReady: boolean;
 }) {
-  const router = useRouter();
   const isCreatingAccount = initialMode === "signup";
   const [fullName, setFullName] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -96,18 +95,18 @@ function LoginScreen({
           companyName: companyName.trim(),
         });
         if (result.authenticated) {
-          router.replace("/dashboard");
+          window.location.assign("/dashboard");
         } else {
           setMessage({
             type: "success",
-            text: "Check your email for a confirmation link to finish creating your account.",
+            text: "Check your email inbox to confirm your account, then log in.",
           });
         }
         return;
       }
 
       await postAuthRequest("/api/auth/login", { email, password });
-      router.replace("/dashboard");
+      window.location.assign("/dashboard");
     } catch (error) {
       setMessage({
         type: "error",

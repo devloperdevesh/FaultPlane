@@ -2,10 +2,44 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
+  setSessionCookie: false,
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { exchangeCodeForSession: mocks.exchangeCodeForSession } }),
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: vi.fn((
+    _url: string,
+    _anonKey: string,
+    options: {
+      cookies: {
+        setAll: (cookies: Array<{ name: string; value: string; options?: { path?: string; httpOnly?: boolean } }>) => void | Promise<void>;
+      };
+    },
+  ) => ({
+    auth: {
+      exchangeCodeForSession: async (code: string) => {
+        if (mocks.setSessionCookie) {
+          await options.cookies.setAll([{
+            name: "sb-project-auth-token",
+            value: "fp1_session",
+            options: { path: "/", httpOnly: true },
+          }]);
+        }
+        return mocks.exchangeCodeForSession(code);
+      },
+    },
+  })),
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ getAll: () => [] }),
+}));
+vi.mock("@/lib/supabase/config", () => ({
+  getSupabaseConfig: () => ({ url: "https://project.supabase.co", anonKey: "public-key" }),
+}));
+vi.mock("@/lib/supabase/encryptedCookies", () => ({
+  createEncryptedAuthCookieMethods: (getAll: () => unknown, setAll: (cookies: unknown[]) => unknown) => ({
+    getAll,
+    setAll,
+  }),
 }));
 vi.mock("server-only", () => ({}));
 
@@ -14,6 +48,7 @@ import { GET } from "./route";
 describe("OAuth callback redirects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.setSessionCookie = false;
     mocks.exchangeCodeForSession.mockResolvedValue({
       data: { session: { access_token: "mock-token" } },
       error: null,
@@ -28,6 +63,16 @@ describe("OAuth callback redirects", () => {
     const response = await GET(request);
 
     expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+  });
+
+  it("attaches exchanged session cookies directly to the redirect response", async () => {
+    mocks.setSessionCookie = true;
+    const request = new Request("https://faultplane.test/auth/callback?code=mock-code");
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.headers.get("set-cookie")).toContain("sb-project-auth-token=fp1_session");
   });
 
   it("rejects backslash-based external redirect destinations", async () => {
