@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getRequestOrigin } from "@/lib/auth/requestOrigin";
 import { getPublicAuthUser } from "@/lib/auth/publicUser";
 
 export async function POST(request: Request) {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   const password = payload.password;
   const fullName = typeof payload.fullName === "string" ? payload.fullName.trim() : "";
   const companyName = typeof payload.companyName === "string" ? payload.companyName.trim() : "";
-  const origin = new URL(request.url).origin;
+  const origin = getRequestOrigin(request);
   if (!email || typeof password !== "string" || password.length < 8 || !fullName) {
     return NextResponse.json({ error: "Enter your name, a valid email, and a password of at least 8 characters." }, { status: 400 });
   }
