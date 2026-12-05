@@ -95,10 +95,16 @@ export async function proxy(request: NextRequest) {
     try {
       const supabaseConfig = getSupabaseConfig()
       const response = NextResponse.next({ request })
+      const refreshedCookies: Array<{
+        name: string
+        value: string
+        options?: Parameters<typeof response.cookies.set>[2]
+      }> = []
       const cookieMethods = createEncryptedAuthCookieMethods(
         () => request.cookies.getAll(),
         (cookiesToSet, headers) => {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          refreshedCookies.push(...cookiesToSet)
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
           Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value))
         },
@@ -108,7 +114,9 @@ export async function proxy(request: NextRequest) {
       })
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
-        return withSecurityHeaders(NextResponse.redirect(new URL('/dashboard', request.url)), request)
+        const redirectResponse = NextResponse.redirect(new URL('/dashboard', request.url))
+        refreshedCookies.forEach(({ name, value, options }) => redirectResponse.cookies.set(name, value, options))
+        return withSecurityHeaders(redirectResponse, request)
       }
       return withSecurityHeaders(response, request)
     } catch {
