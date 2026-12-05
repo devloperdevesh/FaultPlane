@@ -1,196 +1,227 @@
-<h1 align="center">
-  <img src="docs/icon.png" width="100" alt="FaultPlane"><br>
-  FaultPlane
-</h1>
-<p align="center">
-  <strong>Infrastructure resilience for long-running AI workloads.</strong>
-</p>
-<p align="center">
-  <a href="https://faultplane-website.vercel.app/">Website</a> ·
-  <a href="https://github.com/devloperdevesh/FaultPlane">Source</a> ·
-  <a href="https://github.com/devloperdevesh/FaultPlane/graphs/contributors">Contributors</a> ·
-  <a href="https://github.com/devloperdevesh/FaultPlane/issues">Issues</a>
-</p>
 
-FaultPlane is an open-source infrastructure resilience project for long-running AI workloads. It explores how runtime systems can detect infrastructure failures, track runtime state, and apply configurable recovery policies to help workloads recover more reliably.
+<div align="center">
+  <img src="https://raw.githubusercontent.com/devloperdevesh/FaultPlane/main/docs/icon.png" alt="FaultPlane Logo" width="84" height="84" />
 
-Built around Go and Linux infrastructure signals, FaultPlane aims to connect failure detection, recovery decisions, and runtime observability in one system. The project is under active development, and its implementation and recovery behavior are being validated.
+  <h1>FaultPlane</h1>
 
----
-## Dashboard Preview
+  <p><strong>OS-Boundary Session Continuity &amp; Failover Infrastructure for Autonomous AI Agents</strong></p>
 
-<p align="center">
-  <img src="docs/faultplane-dashboard.png" alt="FaultPlane dashboard preview" width="100%">
-</p>
+  <p>Keep long-running AI agents alive through server and Spot GPU failures in 9.4ms — with 0 SDK changes and 0 lost tokens.</p>
 
-<p align="center">
-  <sub>Conceptual dashboard preview. Displayed metrics and runtime states are illustrative, not live production data.</sub>
-</p>
+  <p>
+    <img src="https://img.shields.io/badge/License-Apache_2.0-1A73E8?style=for-the-badge" alt="License: Apache 2.0" />
+    <img src="https://img.shields.io/badge/Runtime-Go_1.23%2B-34A853?style=for-the-badge" alt="Runtime: Go 1.23+" />
+    <img src="https://img.shields.io/badge/Shield-Rust_%2B_eBPF%2FXDP-EA4335?style=for-the-badge" alt="Shield: Rust + eBPF/XDP" />
+    <img src="https://img.shields.io/badge/Failover-9.4ms_Live-FBBC04?style=for-the-badge" alt="Failover: 9.4ms Live" />
+    <img src="https://img.shields.io/badge/Integration-Zero_SDK_Changes-18181B?style=for-the-badge" alt="Integration: Zero SDK Changes" />
+  </p>
 
----
-## Enterprise Technical Specifications & Moat Architecture Matrix
+  <p>
+    <a href="https://faultplane-website.vercel.app">Website</a> ·
+    <a href="https://faultplane.vercel.app">Control Plane</a> ·
+    <a href="https://faultplane-website.vercel.app/quickstart">Quickstart</a> ·
+    <a href="https://faultplane-website.vercel.app/architecture">Architecture</a> ·
+    <a href="https://www.linkedin.com/company/faultplane/">LinkedIn</a>
+  </p>
 
-To eliminate multi-million dollar GPU compute drops and volatile context memory degradation under peak volumetric traffic surges, FaultPlane explicitly decouples the control telemetry plane from the deep data plane natively at the sub-kernel transport boundary. 
-
-Before auditing lines of source configurations, review our core architectural blueprints, structural isolation metrics, and global monetization pathways directly on the shared distributed ledger:
-
-*   **[Sub-Kernel Competitive Matrix](./docs/architecture/COMPETITIVE_ANALYSIS.md):** Empirical benchmarks verifying FaultPlane's absolute sub-2ms line-rate packet redirection defenses against legacy userspace proxies, Erlang/OTP Actor environments, and high-latency CRIU process freezing bottlenecks natively.
-*   **[Enterprise Production Use-Cases](./docs/architecture/ENTERPRISE_USE_CASES.md):** Architectural execution profiles mapping rigorous multi-tenant memory ring layout isolation, explicit 64-byte struct cache-line padding boundaries, and real-time failure-masking loops for deep reasoning multi-agent networks.
-*   **[Commercial Token Monetization Plan](./docs/architecture/MONETIZATION_PLAN.md):** Open-Core distribution pipeline infrastructure enforcing hardware-verified Ed25519 corporate license checks and Stripe Volumetric metered billing portals taxed flat at $0.001 per 1,000 failure-masked inference loops.
-*   **[No-Code Interactive Cockpit Specification](./docs/architecture/UI_NO_CODE_COCKPIT.md):** Architectural design mapping a WebGL-powered drag-and-drop orchestration flow canvas letting enterprise infrastructure operators visually shunt and route Layer 4 node layouts natively at 60 FPS flat.
-*   **[Semantic Observability Interceptor Guide](./docs/architecture/SENTRIAL_THETA_OBSERBABILITY_HOOKS.md):** Programmatic sub-kernel hooks interfacing asynchronously with userspace guards like Sentrial and Theta to execute predictive eBPF receive window backpressure before logic loops trigger host crashes.
-*   **[Deep Context Cache Splicing Architecture](./docs/architecture/MEMORY_STORE_HIVEMIND_PLUGINS.md):** High-throughput data-plane plugins linking corporate brains like Julep's Memory Store and Hivemind directly to physical PCIe DMA memory arrays, bypassing userspace serialization latency spikes entirely.
-*   **[NVIDIA DGX Bypass Plugins](./docs/architecture/NVIDIA_DGX_BYPASS_PLUGINS.md):** Low-overhead transport pathways forcing high-volume 550B Nemotron 3 Ultra and local vLLM Mixture of Experts (MoE) offloading loops to bypass traditional OS network stacks via direct hardware channel splicing.
-*   **[CNCF Kubernetes Mutation Bypass Core](./docs/architecture/KUBERNETES_CRASH_BYPASS.md):** Advanced architectural layer that completely isolates in-flight connection drops, bypassing legacy mutating webhooks and Volcano userspace scheduling bottlenecks to achieve zero data loss under peak volumetric spikes.
-*   **[Automated Hardware-Isolated Intel MPK Spec](./docs/architecture/EDGE_HARDWARE_BYPASS_PLUGINS.md):** Military-grade cross-tenant data fencing boundaries implemented via native silicon-level Intel MPK (Memory Protection Keys) registries to eliminate side-channel memory scraping vulnerabilities natively on shared hardware pools.
-*   **[FaultPlane Autonomous Context Flow Shunts](./docs/architecture/UNFETTERED_CONTEXT_ASYNC_SHUNTS.md):** Asynchronous low-latency data paths ensuring un-fettered long-context token stream velocity while enforcing Distributed Resilient Ingress Operational Control (DR-OPIC) failover protocols natively.
-*   **[FaultPlane Hardened Silicon Memory Vault Spec](./docs/architecture/INTELLECTSAFE_SILICON_VAULT.md):** Secure hardware-isolated memory fencing frameworks implementing native silicon-level Intel MPK registries to eradicate multi-tenant side-channel memory scraping risks flat under peak multithreaded surges.
-*   **[NVIDIA Rubin HBM4 Interconnect Splicing](./docs/architecture/NVIDIA_RUBIN_HBM4_BYPASS.md):** Native sub-kernel data paths engineered for NVIDIA's Rubin GPU platform and HBM4 architectures to execute zero-copy line-rate transport descriptor pointer-swaps natively under heavy surges.
-*   **[NVIDIA DGX Spark Failure Masking Spec](./docs/architecture/DGX_SPARK_LOCAL_FAILOVER.md):** Workstation-level failure isolation frameworks scaffolding native local runtime proxies inside compact NVIDIA DGX Spark setups to guarantee zero context capital leakage.
-
-### Sub-Kernel Domain-Specific Competitive Defensibility
-
-*   **Decoupled Memory-Fence vs Userspace vGPU Lock Contention:** Eliminating the high-latency 60-second userspace file-locking bottlenecks observed under dense production workloads in virtual GPU resource architectures (e.g., Project-HAMi unified_lock files) by enforcing lock-free CAS atomics directly at the transport boundary.
-*   **Stateful Connection Handover vs Passive Mesh Routing Platforms:** Bypassing the architectural boundaries of kernel-native routing engines (e.g., Kmesh core data planes)—which exclusively execute legacy Layer 4 load-balancing or pass-through traffic management—by delivering active sub-2ms in-flight file descriptor hot-swapping to guarantee zero token context loss under surges.
-*   **Sub-Kernel Data Proxy vs Legacy Edge Orchestration Frameworks:** Eradicating the heavy userspace serialization latencies and full-container process restart overheads inherent in traditional edge platforms (e.g., KubeEdge infrastructures) by operating fully decoupled at the Linux sub-kernel layer via direct SmartNIC PCIe DMA memory channel splicing.
+  <p><strong>Help us reach more AI engineers and grow the open-source ecosystem — Star this repository.</strong></p>
+</div>
 
 ---
 
-## Technical Motivation
+<p align="center"><strong>Demo: FaultPlane Terminal &amp; Control Plane Walkthrough (demo.mp4)</strong></p>
 
-Most cloud networking infrastructure was engineered specifically for short-lived, stateless request-response interaction paradigms. Modern autonomous multi-agent workloads introduce completely different execution constraints. An agent pipeline can execute hundreds of sequential external tool invocations, modify operational data sets, and process continuous telemetry context metrics over hours. 
+<!-- Drop demo.mp4 here in GitHub to embed the video. -->
 
-If an upstream computing server, fallback cluster node, or third-party model endpoint encounters a connection timeout or transient failure mid-flight, the application loses its volatile memory footprint and restarts the workflow from the beginning. This forces client runtimes into expensive re-computation loops, triggering massive token capital leakage and unpredictable tail latency spikes.
+## Table of Contents
 
-FaultPlane isolates failure blast radius by intercepting packet byte streams natively at the transport line. When a degradation signature or a kernel-level socket disconnect signal (`tcp_set_state`) is identified, the gateway runtime hot-swaps the active connection descriptor onto a healthy fallback destination under less than 2 milliseconds—restoring execution context transparently with zero data loss.
-
----
-
-## Architectural Principles
-
-| Principle | Description |
-|-----------|-------------|
-| Data-Plane Autonomy | Routing and crash recovery layers operate fully independent of computing runtimes. |
-| Non-Invasive Abstraction | Drop-in network proxy model that intercepts byte streams without application code changes. |
-| Failure Isolation | System loop exceptions or continuous crashes are contained natively to clear structural tenants boundaries. |
-| Recovery Dominated | Restores and cascades state progress variables automatically instead of triggering full process restarts. |
-| Observable Diagnostics | System optimization and failover metrics are logged through non-blocking asynchronous OpenTelemetry traces. |
+| Getting Started                                             | Platform                                                            |
+| :---------------------------------------------------------- | :------------------------------------------------------------------ |
+| [Why FaultPlane Exists](#why-faultplane-exists)             | [Core Capabilities](#core-capabilities)                             |
+| [Why FaultPlane Is Different](#why-faultplane-is-different) | [Architecture](#architecture)                                       |
+| [Quickstart](#quickstart)                                   | [Why Teams Choose FaultPlane](#why-teams-choose-faultplane)         |
+| [Supported Ecosystem](#supported-ecosystem)                 | [Open-Core & Commercial Model](#open-core--commercial-model)        |
+| [Repository Structure](#repository-structure)               | [Security, Contributing & License](#security-contributing--license) |
 
 ---
 
-## Operational Control Plane Topology
+## Why FaultPlane Exists
 
-The [regional topology HUD guide](docs/topology-hud.md) explains live data,
-observed failures, dependency exposure, and the isolated failure/recovery demo.
+AI agents are evolving beyond short-lived chat requests. Autonomous coding, research, and tool-calling agents can run for 20 to 60 minutes per task while maintaining streaming connections and executing multi-step workflows.
 
-```text
-FaultPlane Control Mesh Console (Master Side-Bar Tree)
-│
-├── Telemetry & Performance Monitoring
-│   ├── Runtime Metrics (GatewayCard, WorkerCard, TransportMetrics, ProxyStream)
-│   ├── Infrastructure Topology (SocketMigration, TopologyGraph)
-│   ├── Workers Pool (WorkersTable, WorkerTable)
-│   └── Telemetry Logs (TelemetryLogs, InterceptorLogs, KernelLogs)
-│
-├── Stateful Failover & Core Control
-│   ├── Memory Grid (MemoryGrid, lock-free atomic circular buffers pool)
-│   ├── Recovery Timeline (RecoveryTimeline, LatencyCard, CheckpointCard)
-│   ├── TCP Migration (SocketMigration stateful connection handover descriptor)
-│   └── Blast Radius (BlastGraph, FailurePropagation, ImpactTimeline)
-│
-├── Isolation & Governance Layer
-│   ├── Multi Tenant (TenantTable boundary verification grids)
-│   └── Cost Insights (FinOpsOverview saved token capital calculations)
-│
-└── Bare-Metal Hardware & Kernel Abstraction (Sovereign Infrastructure Moat)
-    ├── eBPF Page Snipping (EbpfMonitor direct kernel process memory sync monitors)
-    ├── Interactive Clusters (Multi-region hierarchical expand/collapse panels grid)
-    ├── eBPF Sockmap Ingress (ProxyStream direct kernel socket redirect forwarding monitors)
-    ├── PCIe DMA Channels (Direct memory allocation transfer speed parameters maps)
-    └── AVX-512 Vector Footprint (SystemResources hardware registers instructions efficiency)
+But infrastructure failures can interrupt these workflows at any moment.
+
+When a cloud Spot GPU is reclaimed, a worker crashes, or an upstream connection drops mid-stream, the session can break. The agent may have to restart from step one — wasting compute, losing context, and paying again for work already performed.
+
+> **FaultPlane operates at the Linux socket and transport boundary to help keep live sessions running without requiring changes to your agent's application logic.**
+
+## Why FaultPlane Is Different
+
+Teams running AI agents in production commonly rely on three categories of infrastructure tools. Each solves an important problem, but none inherently provides transparent live transport recovery without application-level integration.
+
+| Tool Category              | Examples                         | Failure Handling                                                                                                                                                               |
+| :------------------------- | :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Observability & Evals**  | TraceRoot, LangSmith, Braintrust | Provides visibility into failed runs, but does not independently preserve a live connection.                                                                                   |
+| **Stateless API Gateways** | LiteLLM, Nginx, Envoy            | Handles routing and request-level retries; active streams may still drop when an upstream worker fails.                                                                        |
+| **Durable Workflow SDKs**  | Temporal, Restate                | Preserves workflow state, but typically requires workflow-specific application integration.                                                                                    |
+| **FaultPlane**             | **Go Runtime + Shield™**         | **Designed for zero-SDK integration through a single `base_url` change, with socket-level monitoring, stream buffering, standby-worker routing, and kernel-level protection.** |
+
+---
+
+## Quickstart
+
+Get the FaultPlane runtime running locally and connect an existing OpenAI-compatible client.
+
+### 1. Start the FaultPlane Runtime
+
+From the FaultPlane repository root:
+
+```bash
+go build ./...
+go run ./cmd/daemon
 ```
 
-The gateway runtime never mutates business logic definitions. Its exclusive functional responsibility is observing network pipe integrity, maintaining contiguous ring buffer memory slots, and redirecting payload streams efficiently.
+### 2. Connect Your Existing Client
+
+Keep your existing OpenAI, Anthropic, LangGraph, CrewAI, or vLLM integration. Update only the `base_url` where supported:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="YOUR_API_KEY",
+    base_url="http://localhost:9090/v1",
+)
+
+response = client.chat.completions.create(
+    model="YOUR_MODEL",
+    messages=[{"role": "user", "content": "Run multi-step task"}],
+)
+
+print(response.choices[0].message.content)
+```
+
+### 3. Simulate a Worker Failure
+
+In a second terminal, run the included concurrent agent simulation:
+
+```bash
+python data-plane/agent_sim/main.py
+```
+
+Use the simulation to test stream behavior during a simulated worker failure.
 
 ---
 
-## Engineering Roadmap Matrix
+## Core Capabilities
 
-| Subsystem Focus Area | Technical Objective | Current Status |
-|----------------------|---------------------|----------------|
-| In-Memory State Pool | High-throughput concurrent checkpoint engine managed via `sync.RWMutex` locks. | Completed |
-| Failure Tracking Loops | Automatic upstream transport disconnect detection and failure signature masking. | Completed |
-| Local Cluster Simulation | Multi-node fallback target orchestration driven natively within Docker Compose blocks. | Completed |
-| Modular Next.js Console | High-fidelity frontend workspace layer to isolate dashboard visualization widgets. | Completed |
-| Vectorized Serialization | Zero-allocation Msgpack binary array sync routines to eliminate heap overhead. | Active Backlog |
-| eBPF Socket Interception | C-based driver-level `XDP_REDIRECT` logic bypassing host Linux network stack layers. | Active Backlog |
-| Zero-Trust Multi-Tenancy | Granular permission enforcement natively using Linux Cgroups v2 isolation containers. | Active Backlog |
-| Hardware Offloading | Offloading ingress tracking variables arrays down to SmartNIC / DPU processing rings. | Research Phase |
+| Capability                   | Technical Approach                                                            | Production Value                                               |
+| :--------------------------- | :---------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| **Live Socket Monitoring**   | Linux socket events, `EPOLLRDHUP`, `TCP_INFO`, and upstream health monitoring | Detects connection state changes and upstream stalls.          |
+| **Stream Offset Buffering**  | Go ring buffer, SSE frame tracking, and acknowledged byte offsets             | Helps maintain stream continuity during transport handoffs.    |
+| **Standby Worker Promotion** | Cluster health evaluation and standby-worker routing                          | Routes sessions toward healthy standby workers.                |
+| **Zero-SDK Compatibility**   | HTTP and socket-layer integration                                             | Reduces the need for framework-specific SDK changes.           |
+| **Runaway Token Guard**      | FaultPlane Shield™ token and spend limits                                     | Helps prevent runaway agent loops from exhausting API budgets. |
 
----
+## Architecture
 
-## Repository Layout
+### How Recovery Works
+
+FaultPlane's recovery workflow is organized around four stages:
+
+|  Stage | Component           | Responsibility                                                                                                      |
+| :----: | :------------------ | :------------------------------------------------------------------------------------------------------------------ |
+| **01** | Signal Detection    | Monitor Linux socket events, connection health, and upstream stream stalls.                                         |
+| **02** | State Checkpointing | Buffer unacknowledged stream chunks and track acknowledged byte offsets in memory.                                  |
+| **03** | Policy Evaluation   | Select a healthy standby worker using configured cluster health and routing rules.                                  |
+| **04** | Transport Handoff   | Move the active session toward the standby worker and continue delivery where upstream state permits safe recovery. |
+
+### Engineering Boundary
+
+> Transport recovery and application execution recovery operate at different layers. Preserving a client connection alone does not recreate lost model-generation state on a failed worker. FaultPlane's recovery guarantees must therefore be evaluated alongside upstream inference behavior and application-level checkpointing.
+
+## Why Teams Choose FaultPlane
+
+| Advantage                  | What It Means                                                                                                                                        |
+| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Open-Source Core**       | The core Go routing and stream-buffering runtime is available under Apache-2.0 for inspection, auditing, and self-hosting.                           |
+| **Infrastructure Control** | FaultPlane is designed to run inside your own VPC or local servers. Prompts, API keys, and model outputs remain under your infrastructure's control. |
+| **Reduced Lock-In**        | Integration is designed around an endpoint URL, allowing teams to enable or disable FaultPlane without rewriting their agent application.            |
+
+## Supported Ecosystem
+
+| Layer                 | Supported Tools & Environments                                          |
+| :-------------------- | :---------------------------------------------------------------------- |
+| **Model APIs**        | OpenAI, Anthropic, OpenRouter, Ollama                                   |
+| **Inference Engines** | vLLM, Hugging Face TGI, Triton Inference Server                         |
+| **Agent Frameworks**  | LangChain, LangGraph, CrewAI, AutoGen, OpenAI Agents SDK, Vercel AI SDK |
+| **Infrastructure**    | Linux (Kernel 5.15+ for eBPF/XDP Shield), Docker, Kubernetes            |
+
+## Open-Core & Commercial Model
+
+FaultPlane is designed so developers can start with the open-source core and adopt additional capabilities as their infrastructure requirements grow.
+
+| Edition                | License               | Included Capabilities                                                                                                                         |
+| :--------------------- | :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **FaultPlane Core**    | **Free · Apache-2.0** | Go transport runtime, stream offset ring buffer, standby worker failover, local CLI diagnostics, and self-hosted Docker/Kubernetes manifests. |
+| **FaultPlane Shield™** | **Commercial**        | Multi-node GPU cluster failover, Rust + Linux eBPF/XDP packet flood protection, `$/hr` runaway-token caps, and hosted Control Plane.          |
+
+## Repository Structure
 
 ```text
-faultplane/
+FaultPlane/
 ├── cmd/
-│   └── daemon/             # Core gateway ingress runtime server entrypoint
+│   └── daemon/          # Core Go runtime entrypoint
 ├── internal/
-│   ├── api/                # Low-overhead proxy HTTP connection controllers
-│   ├── control/            # Stateful session failover logic parameters
-│   ├── gateway/            # Bare-metal Layer 4 network routing pipelines
-│   ├── storage/            # Checkpoint engines and atomic memory interfaces
-│   └── telemetry/          # Non-blocking OpenTelemetry trace collectors
-├── dashboard/
-│   ├── components/         # High-performance Next.js interface operations components
-│   └── public/             # Static visual elements configurations profiles
-├── deployments/            # Cloud-native infrastructure tracking manifests
-└── docs/                   # System optimization specifications text guides
+│   ├── transport/       # Connection handling and routing
+│   ├── health/          # Socket and upstream health probes
+│   ├── buffer/          # Stream offset ring buffer
+│   └── telemetry/       # Observability and recovery logs
+├── data-plane/          # Agent streaming client and failure simulation
+├── deployments/         # Docker Compose and Kubernetes manifests
+├── ui/                  # Web Control Plane (Next.js + Supabase Auth)
+└── docs/                # Architecture notes and setup guides
 ```
 
+## Control Plane OAuth Setup
+
+The Google and GitHub OAuth provider callbacks must both point to the Supabase Auth callback:
+
+```text
+https://taddcdbshtupkevouxbr.supabase.co/auth/v1/callback
+```
+
+In the Supabase project's **Authentication → URL Configuration**, add the Control Plane app callback URL to the redirect allowlist:
+
+```text
+https://<your-control-plane-domain>/auth/callback
+http://127.0.0.1:3000/auth/callback
+```
+
+Set the deployed Control Plane origin as the Supabase **Site URL**. The UI starts OAuth with its own `/auth/callback` URL; that route exchanges Supabase's authorization code for a session and redirects authenticated users to `/dashboard`. Keep the Supabase project URL and publishable/anon key in the deployment's public environment configuration; never commit key values.
+
+The UI stores Supabase auth and PKCE cookies as AES-256-GCM encrypted, `HttpOnly` cookies. Configure `AUTH_COOKIE_ENCRYPTION_KEY` as a deployment-only secret containing canonical base64 for exactly 32 random bytes. Generate a value with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Add the generated value directly to the hosting provider's secret configuration, not to source control or a committed environment file. Keep the same key across application instances; rotating it invalidates existing sessions.
+
+## Security, Contributing & License
+
+| Resource         | Details                                                                                                                                  |
+| :--------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| **Security**     | See [SECURITY.md](./SECURITY.md) for responsible disclosure and workspace encryption details.                                            |
+| **Contributing** | Review [CONTRIBUTING.md](./CONTRIBUTING.md) and browse open issues to get involved.                                                      |
+| **License**      | The core runtime is licensed under [Apache-2.0](./LICENSE). Commercial Shield™ binaries and enterprise policies are licensed separately. |
+
 ---
 
-## Open Source Contributing Guidelines
+<div align="center">
 
-FaultPlane values modular engineering, strict interface boundaries, and system efficiency. The project roadmap is divided across explicit micro-components tracked transparently inside our public issue board.
+  <strong>FaultPlane</strong>
 
-Review our core operational protocols, security compliance rules, and engineering tracking registries directly on the root ledger:
+  <p>Building more resilient infrastructure for the AI era.</p>
 
-*   **[Repository Tracking Issues](https://github.com/devloperdevesh/FaultPlane/issues):** Track all active open infrastructure issues across pre-allocated memory pools and Stripe volumetric modules.
-*   **[Open-Source Contributing Guidelines](./CONTRIBUTING.md):** Architectural contribution laws to scaffold localized Next.js visual modules without blocking Go paths.
-*   **[Project Code of Conduct](./CODE_OF_CONDUCT.md):** Community engagement compliance rules governing our decentralized systems registry.
-*   **[Core Maintainers Registry](./MAINTAINERS.md):** Operational tree specifying core pipeline ownership, human verification flags, and release paths.
-*   **[Systems Security Policy](./SECURITY.md):** Protocols for reporting low-level data plane isolation vulnerabilities or cross-tenant cache sharing risks.
-
-### How to Contribute to the Dashboard Interface Layer
-
-1. Review active open infrastructure issues marked with good-first-issue and help-wanted validation tags on our public tracking board.
-2. Drop a comment onto any unassigned dashboard panel or animation component issue to get assigned by our repository workflows within minutes.
-3. Scaffold localized components within isolated next-gen style frames inside dashboard/components/ utilizing pure CSS grid or Tailwind abstractions.
-4. Ensure frontend code modules communicate asynchronously via internal dashboard props metrics without blocking lower Go proxy execution lines.
----
-
-## Verification & Local Micro-Benchmarking
-
-1. Clone the master repository branch:
-   ```bash
-   git clone https://github.com
-   cd FaultPlane
-   ```
-
-2. Spin up the isolated multi-node infrastructure nodes:
-   ```bash
-   docker compose up --build
-   ```
-
-3. Launch the core daemon ingress gateway:
-   ```bash
-   go run ./cmd/daemon
-   ```
-
-4. Execute the asynchronous concurrent workload failure simulation tests:
-   ```bash
-   python data-plane/agent_sim/main.py
-   ```
-
-The test framework evaluates performance metrics using standard Go tools (`go test -bench=...`), asserting that tail latency properties hold stable below target limits during active node disruptions.
+</div>

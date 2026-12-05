@@ -1,17 +1,48 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getSupabaseConfig: vi.fn(),
+  refreshCookies: false,
 }));
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("@supabase/ssr", () => ({
-  createServerClient: vi.fn(() => ({ auth: { getUser: mocks.getUser } })),
+  createServerClient: vi.fn((
+    _url: string,
+    _anonKey: string,
+    options: {
+      cookies: {
+        setAll: (cookies: Array<{ name: string; value: string; options?: { path?: string; httpOnly?: boolean } }>) => void;
+      };
+    },
+  ) => ({
+    auth: {
+      getUser: async () => {
+        if (mocks.refreshCookies) {
+          options.cookies.setAll([{
+            name: "sb-project-auth-token",
+            value: "fp1_refreshed",
+            options: { path: "/", httpOnly: true },
+          }]);
+        }
+        return mocks.getUser();
+      },
+    },
+  })),
 }));
 
 vi.mock("@/lib/supabase/config", () => ({
   getSupabaseConfig: mocks.getSupabaseConfig,
+}));
+
+vi.mock("@/lib/supabase/encryptedCookies", () => ({
+  createEncryptedAuthCookieMethods: (getAll: () => unknown, setAll: () => unknown) => ({ getAll, setAll }),
+  getAuthCookieEncryptionKey: () => Buffer.alloc(32),
+  isEncryptedAuthCookie: (value: string) => value.startsWith("fp1_"),
+  isSupabaseAuthCookie: (name: string) => /^sb-.+-auth-token/.test(name),
 }));
 
 import { proxy } from "../../proxy";
@@ -19,7 +50,49 @@ import { proxy } from "../../proxy";
 describe("proxy authentication", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.refreshCookies = false;
     mocks.getSupabaseConfig.mockReturnValue({ url: "https://project.supabase.co", anonKey: "public-key" });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    "/dashboard",
+    "/clusters",
+    "/workers",
+    "/checkpoints",
+    "/api-keys",
+    "/billing",
+    "/telemetry",
+    "/events",
+    "/settings",
+    "/api/runtime/status",
+    "/api/runtime-api-keys",
+  ])("allows localhost development preview for %s only", async (path) => {
+    vi.stubEnv("NODE_ENV", "development");
+    mocks.getSupabaseConfig.mockImplementation(() => {
+      throw new Error("Supabase should not be required for local preview.");
+    });
+
+    const response = await proxy(new NextRequest(`http://localhost:3000${path}`));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("does not bypass auth for non-local hosts or production localhost", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+    vi.stubEnv("NODE_ENV", "development");
+    const remoteHostResponse = await proxy(new NextRequest("http://faultplane.test/dashboard"));
+    expect(remoteHostResponse.status).toBe(307);
+
+    vi.stubEnv("NODE_ENV", "production");
+    const productionResponse = await proxy(new NextRequest("http://localhost:3000/dashboard"));
+    expect(productionResponse.status).toBe(307);
+    expect(mocks.getUser).toHaveBeenCalledTimes(2);
   });
 
   it("allows only public authentication pages without requiring Supabase configuration", async () => {
@@ -37,6 +110,23 @@ describe("proxy authentication", () => {
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("allows server-side login and OAuth endpoints without an existing session", async () => {
+    mocks.getSupabaseConfig.mockImplementation(() => {
+      throw new Error("missing config");
+    });
+
+    for (const path of [
+      "/api/auth/login",
+      "/api/auth/signup",
+      "/api/auth/oauth",
+      "/api/auth/reset-password",
+    ]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.status).toBe(200);
+    }
+    expect(mocks.getUser).not.toHaveBeenCalled();
   });
 
   it.each(["/terms", "/privacy"])("does not keep removed legal pages public (%s)", async (path) => {
@@ -140,14 +230,54 @@ describe("proxy authentication", () => {
     expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
-  it("requires a verified user for the site root", async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null } });
+  it("lets root auth handling run without requiring Supabase configuration", async () => {
+    mocks.getSupabaseConfig.mockImplementation(() => {
+      throw new Error("missing config");
+    });
 
     const response = await proxy(new NextRequest("https://faultplane.test/"));
 
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("https://faultplane.test/login");
-    expect(mocks.getUser).toHaveBeenCalledOnce();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("forwards root auth codes without exchanging or protecting them in proxy", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await proxy(new NextRequest("https://faultplane.test/?code=mock-code"));
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+
+  it("redirects authenticated users away from login and signup", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-123" } } });
+
+    for (const path of ["/login", "/signup"]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    }
+  });
+
+  it("preserves refreshed session cookies when redirecting authenticated login pages", async () => {
+    mocks.refreshCookies = true;
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "user-123" } } });
+
+    const response = await proxy(new NextRequest("https://faultplane.test/login"));
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.cookies.get("sb-project-auth-token")?.value).toBe("fp1_refreshed");
+  });
+
+  it("allows unauthenticated users to view login and signup", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+
+    for (const path of ["/login", "/signup"]) {
+      const response = await proxy(new NextRequest(`https://faultplane.test${path}`));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    }
   });
 
   it("requires a verified user for password update pages", async () => {

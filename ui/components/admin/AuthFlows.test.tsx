@@ -9,20 +9,10 @@ import PasswordUpdateForm from "@/components/settings/PasswordUpdateForm";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
-  signInWithOAuth: vi.fn(),
-  signInWithPassword: vi.fn(),
-  signUp: vi.fn(),
-  resetPasswordForEmail: vi.fn(),
-  updateUser: vi.fn(),
-  signOut: vi.fn(),
-  onAuthStateChange: vi.fn(),
+  fetch: vi.fn(),
+  locationAssign: vi.fn(),
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
-  unsubscribe: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: mocks }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -37,7 +27,9 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: () => <span aria-hidden="true" />,
+  default: ({ src, className, alt }: { src: string; className?: string; alt: string }) => (
+    <span className={className} data-src={src} aria-label={alt} />
+  ),
 }));
 
 vi.mock("next/font/google", () => ({
@@ -46,7 +38,10 @@ vi.mock("next/font/google", () => ({
 
 let container: HTMLDivElement;
 let root: Root;
-let authStateListener: ((event: string, session: unknown) => void) | undefined;
+
+function mockResponse(body: unknown, ok = true) {
+  return { ok, json: async () => body } as Response;
+}
 
 function render(node: React.ReactNode) {
   act(() => root.render(node));
@@ -60,7 +55,11 @@ function setInput(input: HTMLInputElement, value: string) {
 
 async function submitForm() {
   await act(async () => {
-    container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const form = container.querySelector<HTMLFormElement>(".fp-login-form, .fp-settings-password form")
+      ?? container.querySelector<HTMLFormElement>("form");
+    form?.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
     await Promise.resolve();
   });
 }
@@ -77,16 +76,24 @@ function completeSignupForm(companyName = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.signInWithOAuth.mockResolvedValue({ error: null });
-  mocks.signInWithPassword.mockResolvedValue({ error: null });
-  mocks.signUp.mockResolvedValue({ data: { session: { access_token: "mock-token" } }, error: null });
-  mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
-  mocks.updateUser.mockResolvedValue({ error: null });
-  mocks.signOut.mockResolvedValue({ error: null });
-  mocks.onAuthStateChange.mockImplementation((callback) => {
-    authStateListener = callback;
-    return { data: { subscription: { unsubscribe: mocks.unsubscribe } } };
+  const actualWindow = window;
+  vi.stubGlobal("window", new Proxy(actualWindow, {
+    get(target, property) {
+      if (property === "location") {
+        return { origin: target.location.origin, assign: mocks.locationAssign };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }));
+  mocks.fetch.mockImplementation(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/auth/session") {
+      return mockResponse({ user: { id: "user-1", name: "Example Person", email: "person@example.com" } });
+    }
+    if (String(input) === "/api/auth/signup") return mockResponse({ authenticated: true });
+    return mockResponse({ updated: true, sent: true, signedOut: true, user: { id: "user-1" } });
   });
+  vi.stubGlobal("fetch", mocks.fetch);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -95,24 +102,31 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
 });
 
 describe("Supabase authentication flows", () => {
-  it("initiates GitHub and Google OAuth with the dashboard callback", async () => {
+  it("starts GitHub and Google OAuth through the server-managed auth endpoint", () => {
     render(<AuthScreen mode="login" />);
 
-    for (const [provider, label] of [["google", "Google"], ["github", "GitHub"]] as const) {
-      const button = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.includes(label));
-      expect(button).toBeDefined();
-      await act(async () => {
-        button?.click();
-        await Promise.resolve();
-      });
-      expect(mocks.signInWithOAuth).toHaveBeenLastCalledWith({
-        provider,
-        options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard` },
-      });
-    }
+    const oauthForm = container.querySelector<HTMLFormElement>(".fp-login-oauth");
+    expect(oauthForm?.getAttribute("action")).toBe("/api/auth/oauth");
+    expect(oauthForm?.getAttribute("method")).toBe("get");
+    expect(container.querySelector('[name="provider"][value="google"]')).not.toBeNull();
+    expect(container.querySelector('[name="provider"][value="github"]')).not.toBeNull();
+  });
+
+  it("passes the current browser origin as the OAuth callback URL", () => {
+    render(<AuthScreen mode="signup" />);
+    const oauthForm = container.querySelector<HTMLFormElement>(".fp-login-oauth");
+
+    act(() => {
+      oauthForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(container.querySelector<HTMLInputElement>('input[name="redirectTo"]')?.value).toBe(
+      `${window.location.origin}/auth/callback`,
+    );
   });
 
   it("signs in with email and password and routes to the dashboard", async () => {
@@ -126,11 +140,13 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(mocks.signInWithPassword).toHaveBeenCalledWith({
-      email: "person@example.com",
-      password: "correct-horse-battery",
-    });
-    expect(mocks.routerPush).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/auth/login", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ email: "person@example.com", password: "correct-horse-battery" }),
+    }));
+    expect(mocks.locationAssign).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).not.toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
   it("creates an account and routes to the dashboard when Supabase returns a session", async () => {
@@ -139,15 +155,18 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(mocks.signUp).toHaveBeenCalledWith({
-      email: "new@example.com",
-      password: "new-password-123",
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard`,
-        data: { full_name: "New User", company_name: "Example Co" },
-      },
-    });
-    expect(mocks.routerPush).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/auth/signup", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({
+        email: "new@example.com",
+        password: "new-password-123",
+        fullName: "New User",
+        companyName: "Example Co",
+      }),
+    }));
+    expect(mocks.locationAssign).toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerReplace).not.toHaveBeenCalledWith("/dashboard");
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
   it("requires legal consent before creating an account", async () => {
@@ -158,7 +177,7 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(mocks.signUp).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalledWith("/api/auth/signup", expect.anything());
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Agree to the Terms");
   });
 
@@ -168,58 +187,39 @@ describe("Supabase authentication flows", () => {
     expect(container.querySelector('a[href="/login"]')?.textContent).toBe("Log In");
     expect(container.querySelector('a[href="https://faultplane-website.vercel.app/terms"]')?.textContent).toBe("Terms of Service");
     expect(container.querySelector('a[href="https://faultplane-website.vercel.app/privacy"]')?.textContent).toBe("Privacy Policy");
-    expect(container.querySelector('a[href="https://faultplane-website.vercel.app/"]')?.textContent).toBe("Back to website");
+    expect(container.querySelector(".fp-login-ecosystem")).not.toBeNull();
+    expect(container.querySelectorAll(".fp-login-ecosystem-mark")).toHaveLength(6);
+    expect(container.querySelector(".fp-login-footer")?.textContent).not.toContain("Built For Production AI Infrastructure");
+    expect(container.querySelector(".fp-login-footer")?.textContent).not.toContain("Back to website");
     expect(container.querySelector('input[name="fullName"]')).not.toBeNull();
     expect(container.querySelector('input[name="companyName"]')).not.toBeNull();
     expect(container.querySelector(".fp-login-brand strong")).toBeNull();
-  });
-
-  it("preserves a protected destination through OAuth and email sign-in", async () => {
-    render(<AuthScreen mode="login" redirectPath="/clusters" />);
-    const githubButton = Array.from(container.querySelectorAll("button")).find((item) =>
-      item.textContent?.includes("GitHub"),
-    );
-
-    await act(async () => {
-      githubButton?.click();
-      await Promise.resolve();
-    });
-
-    expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "github",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fclusters` },
-    });
-
-    setInput(container.querySelector<HTMLInputElement>('input[name="email"]')!, "person@example.com");
-    setInput(container.querySelector<HTMLInputElement>('input[name="password"]')!, "correct-horse-battery");
-    await submitForm();
-    expect(mocks.routerPush).toHaveBeenCalledWith("/clusters");
+    expect(container.querySelector(".fp-login-logo")?.getAttribute("data-src")).toBe("/icon.png");
   });
 
   it("confirms signup when email verification is required", async () => {
-    mocks.signUp.mockResolvedValue({ data: { session: null }, error: null });
+    mocks.fetch.mockResolvedValueOnce(mockResponse({ authenticated: false }));
     render(<AuthScreen mode="signup" />);
     completeSignupForm();
 
     await submitForm();
 
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("Check your email");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      "Check your email inbox to confirm your account, then log in.",
+    );
+    expect(container.querySelector('[role="status"]')?.className).toContain("success");
+    expect(mocks.locationAssign).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
-  it("shows actual Supabase OAuth errors", async () => {
-    mocks.signInWithOAuth.mockResolvedValue({ error: { message: "Provider unavailable" } });
-    render(<AuthScreen mode="login" />);
-    const button = Array.from(container.querySelectorAll("button")).find((item) =>
-      item.textContent?.includes("GitHub"),
+  it("explains why sign-in is disabled without exposing configuration details", () => {
+    render(<AuthScreen mode="login" isServerAuthReady={false} />);
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Sign-in is unavailable. The app owner needs to configure Supabase and the server session-encryption secret.",
     );
-
-    await act(async () => {
-      button?.click();
-      await Promise.resolve();
-    });
-
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Provider unavailable");
+    expect(container.textContent).not.toContain("Supabase authentication is not configured");
+    expect(container.querySelector<HTMLButtonElement>(".fp-login-oauth button")?.disabled).toBe(true);
   });
 
   it("shows a clear message for callback failures", () => {
@@ -236,9 +236,9 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith("person@example.com", {
-      redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
-    });
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/auth/reset-password", expect.objectContaining({
+      body: JSON.stringify({ email: "person@example.com" }),
+    }));
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Check your email for the password reset link.");
   });
 
@@ -250,7 +250,7 @@ describe("Supabase authentication flows", () => {
 
     await submitForm();
 
-    expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalledWith("/api/auth/update-password", expect.anything());
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("The passwords do not match.");
   });
 
@@ -261,23 +261,24 @@ describe("Supabase authentication flows", () => {
     setInput(passwords[1], "different-password");
 
     await submitForm();
-    expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalledWith("/api/auth/update-password", expect.anything());
 
     setInput(passwords[1], "new-password-123");
     await submitForm();
 
-    expect(mocks.updateUser).toHaveBeenCalledWith({ password: "new-password-123" });
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/auth/update-password", expect.objectContaining({
+      body: JSON.stringify({ password: "new-password-123" }),
+    }));
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Your password has been updated.");
   });
 });
 
 describe("Supabase session controls", () => {
-  it("restores the signed-in profile from the auth state listener", async () => {
+  it("loads the signed-in profile from the protected session endpoint", async () => {
     render(<Topbar />);
     await act(async () => {
-      authStateListener?.("INITIAL_SESSION", {
-        user: { email: "person@example.com", user_metadata: { full_name: "Example Person" } },
-      });
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Open profile menu"]')?.click());
@@ -286,7 +287,7 @@ describe("Supabase session controls", () => {
     expect(container.textContent).toContain("person@example.com");
   });
 
-  it("signs out through Supabase before redirecting to login", async () => {
+  it("signs out through the server endpoint before redirecting to login", async () => {
     render(<Topbar />);
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Open profile menu"]')?.click());
     const signOutButton = Array.from(container.querySelectorAll("button")).find((item) =>
@@ -298,12 +299,20 @@ describe("Supabase session controls", () => {
       await Promise.resolve();
     });
 
-    expect(mocks.signOut).toHaveBeenCalledOnce();
+    expect(mocks.fetch).toHaveBeenCalledWith("/api/auth/sign-out", expect.objectContaining({ method: "POST" }));
     expect(mocks.routerReplace).toHaveBeenCalledWith("/login");
   });
 
   it("keeps the user signed in and reports a Supabase logout error", async () => {
-    mocks.signOut.mockResolvedValue({ error: { message: "Could not revoke session" } });
+    mocks.fetch.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/auth/sign-out") {
+        return mockResponse({ error: "Could not revoke session" }, false);
+      }
+      if (String(input) === "/api/auth/session") {
+        return mockResponse({ user: { id: "user-1", name: "Example Person", email: "person@example.com" } });
+      }
+      return mockResponse({ signedOut: true });
+    });
     render(<Topbar />);
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Open profile menu"]')?.click());
     const signOutButton = Array.from(container.querySelectorAll("button")).find((item) =>

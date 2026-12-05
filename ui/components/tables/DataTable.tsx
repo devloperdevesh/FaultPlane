@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import Link from "next/link";
 
 interface Column<T> {
   header: string;
@@ -9,12 +10,16 @@ interface DataTableProps<T> {
   title: string;
   columns: Column<T>[];
   data: T[];
+  emptyMessage?: string;
+  emptyAction?: { label: string; href: string };
 }
 
 export default function DataTable<T>({
   title,
   columns,
   data,
+  emptyMessage = "Nothing has been recorded here yet.",
+  emptyAction,
 }: DataTableProps<T>) {
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-950 overflow-hidden">
@@ -37,7 +42,14 @@ export default function DataTable<T>({
         </thead>
 
         <tbody>
-          {data.map((row, index) => (
+          {data.length === 0 ? (
+            <tr>
+              <td colSpan={columns.length} className="fp-data-table-empty">
+                <p>{emptyMessage}</p>
+                {emptyAction && <Link className="fp-primary-button" href={emptyAction.href}>{emptyAction.label}</Link>}
+              </td>
+            </tr>
+          ) : data.map((row, index) => (
             <tr
               key={index}
               className="border-t border-zinc-800 hover:bg-zinc-900"

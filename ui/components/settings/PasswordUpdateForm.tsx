@@ -1,31 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-
-function initializeClient() {
-  try {
-    return { client: createClient(), error: null };
-  } catch (error) {
-    return {
-      client: null,
-      error: error instanceof Error ? error.message : "Supabase authentication is not configured.",
-    };
-  }
-}
 
 export default function PasswordUpdateForm() {
-  const [auth] = useState(initializeClient);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ type: "error" | "success"; text: string } | null>(
-    auth.error ? { type: "error", text: auth.error } : null,
-  );
+  const [message, setMessage] = useState<{ type: "error" | "success"; text: string } | null>(null);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!auth.client) return;
     if (password.length < 8) {
       setMessage({ type: "error", text: "Use a password with at least 8 characters." });
       return;
@@ -38,11 +22,14 @@ export default function PasswordUpdateForm() {
     setIsSubmitting(true);
     setMessage(null);
     try {
-      const { error } = await auth.client.auth.updateUser({ password });
-      if (error) {
-        setMessage({ type: "error", text: error.message });
-        return;
-      }
+      const response = await fetch("/api/auth/update-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ password }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Unable to update your password.");
       setPassword("");
       setConfirmation("");
       setMessage({ type: "success", text: "Your password has been updated." });
@@ -87,7 +74,7 @@ export default function PasswordUpdateForm() {
             placeholder="Re-enter your password"
           />
         </label>
-        <button type="submit" disabled={!auth.client || isSubmitting}>
+        <button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Updating password..." : "Update password"}
         </button>
       </form>

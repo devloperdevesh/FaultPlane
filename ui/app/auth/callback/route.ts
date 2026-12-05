@@ -1,30 +1,55 @@
 ﻿import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-
-function getSafeNextPath(next: string | null, origin: string) {
-  const fallback = '/dashboard'
-  if (!next?.startsWith('/') || next.startsWith('//')) return fallback
-
-  try {
-    const destination = new URL(next, origin)
-    if (destination.origin !== origin) return fallback
-    return `${destination.pathname}${destination.search}${destination.hash}`
-  } catch {
-    return fallback
-  }
-}
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+import { getRequestOrigin } from '@/lib/auth/requestOrigin'
+import { getSupabaseConfig } from '@/lib/supabase/config'
+import { createEncryptedAuthCookieMethods } from '@/lib/supabase/encryptedCookies'
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
+  const { searchParams } = new URL(request.url)
+  const resolvedOrigin = getRequestOrigin(request)
   const code = searchParams.get('code')
-  const safeNext = getSafeNextPath(searchParams.get('next'), origin)
+  const next = searchParams.get('next') ?? '/dashboard'
+  const safeNext = next.startsWith('/')
+    && !next.startsWith('//')
+    && !next.includes('\\')
+    ? next
+    : '/dashboard'
+  const redirectPath = searchParams.get('flow') === 'recovery' && safeNext === '/dashboard'
+    ? '/reset-password'
+    : safeNext
 
   if (code) {
-    const supabase = await createClient()
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error && data.session) {
-      return NextResponse.redirect(new URL(safeNext, origin))
+    try {
+      const redirectResponse = NextResponse.redirect(new URL(redirectPath, resolvedOrigin))
+      const cookieStore = await cookies()
+      const { url, anonKey } = getSupabaseConfig()
+      const cookieMethods = createEncryptedAuthCookieMethods(
+        () => cookieStore.getAll(),
+        (cookiesToSet, headers) => {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            redirectResponse.cookies.set(name, value, options)
+          })
+          Object.entries(headers ?? {}).forEach(([name, value]) => {
+            redirectResponse.headers.set(name, value)
+          })
+        },
+      )
+      const supabase = createServerClient(url, anonKey, {
+        cookies: cookieMethods,
+      })
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      if (error) {
+        console.error('OAuth callback code exchange failed:', error)
+        return NextResponse.redirect(new URL('/login?error=auth_failed', resolvedOrigin))
+      }
+      if (data.session) {
+        return redirectResponse
+      }
+    } catch (error) {
+      console.error('OAuth callback failed:', error)
+      return NextResponse.redirect(new URL('/login?error=auth_failed', resolvedOrigin))
     }
   }
-  return NextResponse.redirect(`${origin}/login?error=auth_failed`)
+  return NextResponse.redirect(new URL('/login?error=auth_failed', resolvedOrigin))
 }

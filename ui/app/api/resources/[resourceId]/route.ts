@@ -21,6 +21,7 @@ export async function GET(
   const { data, error } = await supabase
     .from("resource_records")
     .select(RESOURCE_COLUMNS)
+    .eq("owner_id", authorization.user.id)
     .eq("id", resourceId)
     .maybeSingle();
 
