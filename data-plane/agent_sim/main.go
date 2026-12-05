@@ -85,9 +85,16 @@ func reportEvent(daemonURL, sessionID string, event map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("connect to daemon: %w", err)
 	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusAccepted {
-		return fmt.Errorf("daemon returned HTTP %d", response.StatusCode)
+	statusCode := response.StatusCode
+	closeErr := response.Body.Close()
+	if statusCode != http.StatusAccepted {
+		if closeErr != nil {
+			return fmt.Errorf("daemon returned HTTP %d; close response body: %w", statusCode, closeErr)
+		}
+		return fmt.Errorf("daemon returned HTTP %d", statusCode)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close daemon response body: %w", closeErr)
 	}
 	return nil
 }
