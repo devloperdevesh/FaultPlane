@@ -44,6 +44,7 @@ describe("local runtime status bridge", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -88,6 +89,8 @@ describe("local runtime status bridge", () => {
         uptime_seconds: 45,
         active_sessions: null,
         checkpoints_total: 7,
+        failovers_total: 2,
+        last_failover_ms: null,
         failover_ms: null,
         tokens_preserved: null,
         worker_status: null,
@@ -123,9 +126,77 @@ describe("local runtime status bridge", () => {
     expect(result.connected).toBe(true);
     expect(result.metrics.uptime_seconds).toBeNull();
     expect(result.metrics.active_sessions).toBeNull();
+    expect(result.metrics.failovers_total).toBe(metrics.recoveries);
+    expect(result.metrics.last_failover_ms).toBeNull();
     expect(result.metrics.failover_ms).toBeNull();
     expect(result.metrics.tokens_preserved).toBeNull();
     expect(result.metrics.checkpoints_total).toBe(metrics.checkpoints);
+  });
+
+  it("maps live session, checkpoint, and failover fields from daemon metrics", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        status: "healthy",
+        service: "faultplane",
+        active_sessions: 2,
+      }))
+      .mockResolvedValueOnce(Response.json({
+        ...metrics,
+        active_sessions: 3,
+        checkpoints_total: 11,
+        failovers_total: 4,
+        last_failover_ms: 12.5,
+      }))
+      .mockResolvedValueOnce(Response.json({ logs: [] }))
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json(null));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost:3000/api/runtime/status", {
+      headers: { host: "localhost:3000" },
+    }));
+    const result = await response.json();
+
+    expect(result.connected).toBe(true);
+    expect(result.metrics).toMatchObject({
+      active_sessions: 3,
+      checkpoints_total: 11,
+      failovers_total: 4,
+      last_failover_ms: 12.5,
+      failover_ms: 12.5,
+    });
+  });
+
+  it("keeps live core metrics available when optional telemetry endpoints time out", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/health")) {
+        return Promise.resolve(Response.json({ status: "healthy", service: "faultplane" }));
+      }
+      if (url.endsWith("/metrics")) return Promise.resolve(Response.json(metrics));
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("optional request timed out")), {
+          once: true,
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const responsePromise = GET(new Request("http://localhost:3000/api/runtime/status", {
+      headers: { host: "localhost:3000" },
+    }));
+    await vi.advanceTimersByTimeAsync(500);
+    const response = await responsePromise;
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      connected: true,
+      metrics: { latency: metrics.latency, checkpoints_total: metrics.checkpoints },
+      events: null,
+      workers: null,
+    });
+    vi.useRealTimers();
   });
 
   it("returns a null metric payload when the daemon is unavailable", async () => {

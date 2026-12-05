@@ -1,46 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
   Check,
-  CircleDollarSign,
   Clock3,
   Copy,
-  KeyRound,
-  Plus,
+  Database,
   Server,
-  ShieldCheck,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import RuntimeApiKeyManager from "@/components/api-keys/RuntimeApiKeyManager";
-import LocalDaemonStatus from "@/components/dashboard/LocalDaemonStatus";
-import ShieldProUpgradeModal from "@/components/billing/ShieldProUpgradeModal";
-import ManualFaultTestButton from "@/components/runtime/ManualFaultTestButton";
-import OperationalEventFeed from "@/components/runtime/OperationalEventFeed";
+import { announceLiveActivity } from "@/components/LiveActivityIsland";
 import { useRuntimeStatus } from "@/lib/useRuntimeStatus";
 
-type AuthenticatedProfile = { id: string; email: string; name: string };
+type AuthenticatedProfile = { id: string; email: string; name: string; workspaceName?: string };
 type SdkTab = "Python · OpenAI" | "TypeScript" | "vLLM" | "cURL";
+type ConnectStep = 0 | 1 | 2;
+type SimulationState = "idle" | "running" | "complete";
 
 const SDK_TABS: SdkTab[] = ["Python · OpenAI", "TypeScript", "vLLM", "cURL"];
-const daemonCommand = "git clone https://github.com/devloperdevesh/FaultPlane.git && cd FaultPlane && go run ./cmd/daemon";
-const daemonBaseUrl = 'base_url="http://localhost:8080/v1"';
+const CONNECT_STEPS = ["1. API Key", "2. Go Daemon", "3. SDK Line"] as const;
+const DAEMON_COMMAND = "go run ./cmd/daemon";
+const SIMULATOR_COMMAND = "go run ./data-plane/agent_sim";
+const DAEMON_BASE_URL = 'base_url="http://localhost:8080/v1"';
 
-function getUserName(user: AuthenticatedProfile) {
-  return user.name.trim() || user.email.split("@")[0] || "Builder";
+function getDisplayName(user: AuthenticatedProfile) {
+  const rawName = user.name || user.email.split("@")[0] || "Builder";
+  const cleanName = rawName.replace(/\s+/g, " ").trim() || "Builder";
+  return `${cleanName[0].toLocaleUpperCase()}${cleanName.slice(1)}`;
+}
+
+function getTimeGreeting(hour: number) {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function formatRuntimeEventTime(timestamp: string) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
 }
 
 function CopyButton({
   value,
-  label = "Copy",
+  label,
   onCopy,
 }: {
   value: string;
-  label?: string;
+  label: string;
   onCopy: (value: string) => Promise<void>;
 }) {
   const [copied, setCopied] = useState(false);
@@ -69,39 +80,61 @@ function CopyButton({
   );
 }
 
-function ProBadge() {
-  return <span className="fp-pro-badge">PRO</span>;
-}
-
 export default function PersonalizedControlPlane({
   initialUser,
 }: {
   initialUser: AuthenticatedProfile;
 }) {
-  const user = initialUser;
-  const userName = getUserName(user);
-  const { status: runtimeStatus, checking: runtimeChecking } = useRuntimeStatus();
+  const displayName = getDisplayName(initialUser);
+  const workspaceName = initialUser.workspaceName?.trim() || "FaultPlane workspace";
+  const [timeGreeting, setTimeGreeting] = useState("Good day");
+  const { status, checking } = useRuntimeStatus();
   const [runtimeKey, setRuntimeKey] = useState("");
   const [copyError, setCopyError] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [upgradeFeature, setUpgradeFeature] = useState("");
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState("");
+  const [activeConnectStep, setActiveConnectStep] = useState<ConnectStep>(0);
   const [activeSdkTab, setActiveSdkTab] = useState<SdkTab>("Python · OpenAI");
-  const metrics = runtimeStatus.connected ? runtimeStatus.metrics : null;
-  const workerList = runtimeStatus.connected ? runtimeStatus.workers : null;
+  const [simulationState, setSimulationState] = useState<SimulationState>("idle");
+  const simulationTimer = useRef<number | null>(null);
+  const metrics = status.connected ? status.metrics : null;
   const apiKeyForSnippets = runtimeKey || "fp_live_<generate-a-key>";
 
   const sdkSnippets: Record<SdkTab, string> = {
-    "Python · OpenAI": `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")\nresponse = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "Hello"}])`,
-    TypeScript: `const client = new OpenAI({ baseURL: "http://localhost:8080/v1", apiKey: "${apiKeyForSnippets}" });\nconst response = await client.chat.completions.create({ model: "gpt-4o-mini", messages: [{ role: "user", content: "Hello" }] });`,
-    vLLM: `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")\nresponse = client.chat.completions.create(model="your-vllm-model", messages=[{"role": "user", "content": "Hello"}])`,
+    "Python · OpenAI": `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")`,
+    TypeScript: `const client = new OpenAI({ baseURL: "http://localhost:8080/v1", apiKey: "${apiKeyForSnippets}" });`,
+    vLLM: `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")`,
     "cURL": `curl http://localhost:8080/v1/chat/completions -H "Authorization: Bearer ${apiKeyForSnippets}" -H "Content-Type: application/json" -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}'`,
   };
   const activeSdkSnippet = sdkSnippets[activeSdkTab];
+  const activeSessions = metrics?.active_sessions ?? 0;
+  const measuredFailoverLatency = metrics?.last_failover_ms == null
+    ? "—"
+    : `${metrics.last_failover_ms.toFixed(1)}ms`;
+  const checkpoints = metrics?.checkpoints_total.toLocaleString() ?? "0";
+  const daemonStatus = checking ? "Checking" : status.connected ? "● Connected" : "0 / Offline";
+  const runtimeEvents = (status.connected ? status.events ?? [] : [])
+    .filter((event) => event.type === "checkpoint_recorded" || event.type === "recovery_completed")
+    .slice(-5)
+    .reverse();
 
-  function openUpgrade(feature: string) {
-    setUpgradeFeature(feature);
+  useEffect(() => {
+    const greetingTimer = window.setTimeout(
+      () => setTimeGreeting(getTimeGreeting(new Date().getHours())),
+      0,
+    );
+    return () => {
+      window.clearTimeout(greetingTimer);
+      if (simulationTimer.current !== null) window.clearTimeout(simulationTimer.current);
+    };
+  }, []);
+
+  function runFailoverSimulation() {
+    if (simulationState === "running") return;
+    setSimulationState("running");
+    simulationTimer.current = window.setTimeout(() => {
+      simulationTimer.current = null;
+      setSimulationState("complete");
+      announceLiveActivity("✓ Failover flow simulation complete");
+    }, 900);
   }
 
   async function copyText(value: string) {
@@ -112,273 +145,222 @@ export default function PersonalizedControlPlane({
     }
     await navigator.clipboard.writeText(value);
     setCopyError("");
+    announceLiveActivity("✓ Copied");
   }
-
-  async function signOut() {
-    setIsSigningOut(true);
-    setSignOutError("");
-    try {
-      const response = await fetch("/api/auth/sign-out", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) {
-        setSignOutError(result.error || "Unable to sign out. Please try again.");
-        return;
-      }
-      window.location.replace("/login");
-    } catch (error) {
-      setSignOutError(error instanceof Error ? error.message : "Unable to sign out. Please try again.");
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
-
-  const sessionValue = metrics?.active_sessions ?? (runtimeStatus.connected ? "—" : "0");
-  const sessionHint = metrics
-    ? metrics.active_sessions === null ? "Not reported by the Go daemon" : "Live count reported by the Go daemon"
-    : runtimeChecking ? "Checking local daemon…" : "Start Go daemon to stream live sessions";
-  const failoverValue = metrics?.failover_ms === null || !metrics ? "—" : `${metrics.failover_ms.toFixed(2)} ms`;
-  const failoverHint = metrics
-    ? metrics.failover_ms === null ? "Awaiting a reported worker handoff measurement" : "Failover measurement reported by the Go daemon"
-    : "Awaiting first live worker handoff";
-  const checkpointValue = metrics ? metrics.checkpoints_total.toLocaleString() : "0";
-  const checkpointHint = metrics ? "Checkpoint counter reported by the Go daemon" : "Ring buffer idle";
-  const daemonValue = metrics ? metrics.status : runtimeChecking ? "Checking" : "Offline";
-
-  const liveWorkerRows = (workerList ?? []).map((worker) => (
-    <article className="fp-runtime-worker" key={worker.id}>
-      <span className="fp-runtime-worker-dot" aria-hidden="true" />
-      <div>
-        <strong>{worker.id}</strong>
-        <small>{worker.status}{worker.region ? ` · ${worker.region}` : ""}</small>
-      </div>
-    </article>
-  ));
 
   return (
-    <section className="fp-control-plane" aria-labelledby="fp-control-plane-title">
-      <header className="fp-welcome-card">
-        <div className="fp-welcome-copy">
-          <div className="fp-welcome-status-row">
-            <span className="fp-control-eyebrow">
-              <i aria-hidden="true" />
-              LOCAL RUNTIME CONTROL PLANE
-            </span>
-            <span className="fp-free-tier">FREE TIER · APACHE-2.0</span>
-            <LocalDaemonStatus connected={runtimeStatus.connected} checking={runtimeChecking} />
-          </div>
-          <h1 id="fp-control-plane-title">Hey {userName}, welcome to your FaultPlane Control Plane.</h1>
-          <p>Inspect authentic local daemon telemetry, manage runtime keys, and connect your agent SDK.</p>
-        </div>
-        <div className="fp-welcome-actions">
-          <Link href="/clusters" className="fp-control-primary">
-            <Plus size={16} /> View Clusters
-          </Link>
-          <button type="button" className="fp-control-secondary" onClick={() => setDialogOpen(true)}>
-            <Server size={15} /> Connect Local Daemon
-          </button>
+    <section className="fp-control-plane fp-bento-dashboard" aria-labelledby="fp-control-plane-title">
+      <header className="fp-bento-greeting">
+        <div>
+          <h1 id="fp-control-plane-title">{timeGreeting}, {displayName} — your runtime is ready.</h1>
+          <p>{workspaceName} · Free Core</p>
         </div>
       </header>
 
-      {signOutError && <p className="fp-control-error" role="alert">{signOutError}</p>}
+      <aside className="fp-bento-value-banner">
+        <strong>Live daemon telemetry for long-running AI workflows</strong>
+        <span>Active sessions, checkpoints, and measured recovery—refreshed every 3 seconds, with no mock metrics.</span>
+      </aside>
+
+      <section className="fp-command-strip" aria-label="Local runtime commands">
+        <div className="fp-command-item">
+          <div>
+            <span>START DAEMON</span>
+            <code>{DAEMON_COMMAND}</code>
+          </div>
+          <CopyButton value={DAEMON_COMMAND} onCopy={copyText} label="Copy daemon command" />
+        </div>
+        <div className="fp-command-item">
+          <div>
+            <span>RUN AGENT SIMULATOR</span>
+            <code>{SIMULATOR_COMMAND}</code>
+          </div>
+          <CopyButton value={SIMULATOR_COMMAND} onCopy={copyText} label="Copy simulator command" />
+        </div>
+      </section>
+
+      <section className="fp-bento-metrics" aria-label="Live runtime metrics">
+        <article className="fp-bento-tile">
+          <span className="fp-bento-tile-icon blue"><Activity size={18} /></span>
+          <span className="fp-bento-tile-label">Active Sessions</span>
+          <strong className="tabular-nums">{activeSessions}</strong>
+        </article>
+        <article className="fp-bento-tile">
+          <span className="fp-bento-tile-icon green"><Clock3 size={18} /></span>
+          <span className="fp-bento-tile-label">Measured Failover Latency</span>
+          <strong className="tabular-nums">{measuredFailoverLatency}</strong>
+        </article>
+        <article className="fp-bento-tile">
+          <span className="fp-bento-tile-icon purple"><Database size={18} /></span>
+          <span className="fp-bento-tile-label">Checkpoints Recorded</span>
+          <strong className="tabular-nums">{checkpoints}</strong>
+        </article>
+        <article className="fp-bento-tile fp-bento-daemon-tile">
+          <span className={`fp-magsafe-ring${status.connected ? " is-connected" : ""}`}>
+            <Server size={18} />
+          </span>
+          <span className="fp-bento-tile-label">Go Daemon</span>
+          <strong className={status.connected ? "is-connected" : ""}>{daemonStatus}</strong>
+        </article>
+      </section>
+
       {copyError && <p className="fp-control-error" role="alert">{copyError}</p>}
 
-      <section className="fp-control-metrics" aria-label="Live runtime metrics">
-        <article className="fp-control-metric">
-          <span className="fp-control-metric-icon blue"><Activity size={19} /></span>
-          <div>
-            <span>Active Agent Sessions</span>
-            <strong className="tabular-nums">{sessionValue}</strong>
-            <small>{sessionHint}</small>
-          </div>
-        </article>
-        <article className="fp-control-metric">
-          <span className="fp-control-metric-icon green"><Clock3 size={19} /></span>
-          <div>
-            <span>Measured Failover Latency</span>
-            <strong className="tabular-nums">{failoverValue}</strong>
-            <small>{failoverHint}</small>
-          </div>
-        </article>
-        <article className="fp-control-metric">
-          <span className="fp-control-metric-icon yellow"><ShieldCheck size={19} /></span>
-          <div>
-            <span>Checkpoints Recorded</span>
-            <strong className="tabular-nums">{checkpointValue}</strong>
-            <small>{checkpointHint}</small>
-          </div>
-        </article>
-        <article className="fp-control-metric">
-          <span className="fp-control-metric-icon red"><Server size={19} /></span>
-          <div>
-            <span>Daemon Status</span>
-            <strong>{daemonValue}</strong>
-            <small>{metrics ? metrics.service : "Run: go run ./cmd/daemon"}</small>
-          </div>
-        </article>
-      </section>
-
-      <section className="fp-quickstart" aria-labelledby="fp-quickstart-title">
-        <div className="fp-control-section-heading">
-          <div>
-            <span>YOUR FIRST RUNTIME</span>
-            <h2 id="fp-quickstart-title">Quickstart: Connect Your First Agent</h2>
-          </div>
-          <span className="fp-free-tier">FREE TIER</span>
-        </div>
-        <div className="fp-quickstart-grid">
-          <article className="fp-quickstart-card">
-            <span className="fp-step-number">01</span>
-            <div className="fp-quickstart-title"><KeyRound size={17} /><h3>Generate Free Runtime Key</h3></div>
-            <p>Create a scoped key for your local SDK setup.</p>
-            <RuntimeApiKeyManager userId={user.id} onKeyCreated={setRuntimeKey} />
-            <Link href="/api-keys" className="fp-control-link fp-key-manage-link">Manage API keys <ArrowUpRight size={13} /></Link>
-          </article>
-
-          <article className="fp-quickstart-card">
-            <span className="fp-step-number">02</span>
-            <div className="fp-quickstart-title"><Server size={17} /><h3>Start FaultPlane Go Daemon</h3></div>
-            <p>Run the local daemon and let this page detect its live status.</p>
-            <pre><code>{daemonCommand}</code></pre>
-            <div className="fp-quickstart-actions"><CopyButton value={daemonCommand} onCopy={copyText} label="Copy command" /></div>
-          </article>
-
-          <article className="fp-quickstart-card">
-            <span className="fp-step-number">03</span>
-            <div className="fp-quickstart-title"><Zap size={17} /><h3>1-Line SDK Drop-In</h3></div>
-            <p>Choose your client and copy a local connection example.</p>
-            <div className="fp-sdk-tabs" role="tablist" aria-label="SDK snippet language">
-              {SDK_TABS.map((tab) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeSdkTab === tab}
-                  className={activeSdkTab === tab ? "is-active" : ""}
-                  key={tab}
-                  onClick={() => setActiveSdkTab(tab)}
-                >
-                  {tab}
-                </button>
-              ))}
+      <section className="fp-bento-grid">
+        <article className="fp-bento-card fp-bento-event-card" aria-label="Live daemon event stream">
+          <header className="fp-bento-card-heading">
+            <div>
+              <span className="fp-bento-eyebrow">DAEMON EVENTS</span>
+              <h2>Live Event Stream</h2>
             </div>
-            <pre><code>{activeSdkSnippet}</code></pre>
-            <div className="fp-quickstart-actions"><CopyButton value={activeSdkSnippet} onCopy={copyText} label="Copy snippet" /></div>
-          </article>
-        </div>
-        <p className="fp-setup-command-note"><code>{daemonBaseUrl}</code> · Use this base URL in your existing client configuration.</p>
-      </section>
-
-      <section className="fp-pro-controls" aria-label="Shield Pro features">
-        <div className="fp-pro-control-card">
-          <div className="fp-pro-control-copy">
-            <span className="fp-pro-control-icon"><ShieldCheck size={17} /></span>
-            <div><h2>Enable eBPF/XDP Kernel Guard</h2><p>Available with Shield™ Pro.</p></div>
-          </div>
-          <button
-            type="button"
-            className="fp-pro-switch"
-            role="switch"
-            aria-checked="false"
-            aria-label="Enable eBPF/XDP Kernel Guard, Shield Pro feature"
-            onClick={() => openUpgrade("eBPF/XDP Kernel Guard")}
-          ><span /></button>
-          <ProBadge />
-        </div>
-        <div className="fp-pro-control-card">
-          <div className="fp-pro-control-copy">
-            <span className="fp-pro-control-icon spend"><CircleDollarSign size={17} /></span>
-            <div><h2>Set $/hr Runaway-Token Spend Cap</h2><p>Configure a hard spend cap with Shield™ Pro.</p></div>
-          </div>
-          <button type="button" className="fp-pro-set-cap" onClick={() => openUpgrade("$/hr Runaway-Token Spend Cap")}>
-            Set spend cap
-          </button>
-          <ProBadge />
-        </div>
-      </section>
-
-      <div className="fp-control-lower-grid">
-        <section className="fp-control-panel fp-cluster-panel" aria-labelledby="fp-cluster-title">
-          <div className="fp-control-section-heading">
-            <div><span>LOCAL RUNTIME</span><h2 id="fp-cluster-title">Workers reported by daemon</h2></div>
-            <span className={`fp-cluster-live${runtimeStatus.connected ? "" : " is-offline"}`}>
-              <i /> {runtimeStatus.connected ? "DAEMON CONNECTED" : runtimeChecking ? "CHECKING DAEMON" : "DAEMON OFFLINE"}
-            </span>
-          </div>
-          {liveWorkerRows.length ? (
-            <div className="fp-runtime-workers">{liveWorkerRows}</div>
+            {status.connected && <span className="fp-event-live"><i /> LIVE</span>}
+          </header>
+          {runtimeEvents.length > 0 ? (
+            <ol className="fp-runtime-event-list">
+              {runtimeEvents.map((event, index) => {
+                const isCheckpoint = event.type === "checkpoint_recorded";
+                const description = [
+                  event.metadata?.workflow_id ? `Workflow ${event.metadata.workflow_id}` : "",
+                  event.metadata?.step ? `Step ${event.metadata.step}` : "",
+                  !isCheckpoint && typeof event.value === "number" ? `${event.value.toFixed(1)}ms` : "",
+                  event.metadata?.source === "agent_sim" ? "Agent simulator" : "",
+                ].filter(Boolean).join(" · ");
+                return (
+                  <li key={`${event.timestamp}-${event.type}-${index}`}>
+                    <span className={`fp-runtime-event-icon${isCheckpoint ? " is-checkpoint" : " is-recovery"}`}>
+                      {isCheckpoint ? <Database size={14} /> : <Zap size={14} />}
+                    </span>
+                    <div>
+                      <strong>{isCheckpoint ? "Checkpoint recorded" : "Recovery completed"}</strong>
+                      {description && <span>{description}</span>}
+                    </div>
+                    <time dateTime={event.timestamp}>{formatRuntimeEventTime(event.timestamp)}</time>
+                  </li>
+                );
+              })}
+            </ol>
           ) : (
-            <div className="fp-runtime-waiting">
-              {runtimeStatus.connected
-                ? workerList === null ? "Worker details are not reported by this daemon endpoint." : "Daemon connected; no workers are currently reported."
-                : runtimeChecking ? "Checking for live Go daemon workers…" : "No live worker data. Start the Go daemon to report local runtime state."}
-            </div>
+            <p className="fp-runtime-event-empty">
+              {status.connected ? "Waiting for checkpoint or recovery activity." : "Start the daemon to stream runtime events."}
+            </p>
           )}
-          {metrics && (
-            <div className="fp-runtime-facts">
-              <span>Requests <strong className="tabular-nums">{metrics.requests.toLocaleString()}</strong></span>
-              <span>Recoveries <strong className="tabular-nums">{metrics.recoveries.toLocaleString()}</strong></span>
-              <span>Average request latency <strong className="tabular-nums">{metrics.latency.toFixed(2)} ms</strong></span>
+        </article>
+
+        <article className="fp-bento-card fp-failover-card">
+          <header className="fp-bento-card-heading">
+            <div>
+              <span className="fp-bento-eyebrow">LIVE FAILOVER STREAM</span>
+              <h2>Recovery, in motion.</h2>
             </div>
-          )}
-          <div className="fp-failover-footer">
-            <span><ShieldCheck size={15} /> Free Core · single-node plan</span>
-            <button type="button" className="fp-worker-pro-add" onClick={() => openUpgrade("Standby GPU Node")}>
-              <Plus size={14} /> Add Standby GPU Node <ProBadge />
-            </button>
+            <span className="fp-simulation-label">SIMULATION</span>
+          </header>
+          <div className={`fp-failover-flow is-${simulationState}`} aria-label="Agent to ring buffer to GPU worker flow">
+            <div className="fp-flow-node">
+              <span className="fp-flow-node-icon"><Activity size={19} /></span>
+              <strong>Agent</strong>
+            </div>
+            <div className="fp-flow-link" aria-hidden="true"><i /></div>
+            <div className="fp-flow-node">
+              <span className="fp-flow-node-icon"><Database size={19} /></span>
+              <strong>Ring Buffer</strong>
+            </div>
+            <div className="fp-flow-link" aria-hidden="true"><i /></div>
+            <div className="fp-flow-node">
+              <span className="fp-flow-node-icon"><Server size={19} /></span>
+              <strong>GPU Worker</strong>
+            </div>
           </div>
-          <ManualFaultTestButton />
-        </section>
+          <div className="fp-failover-actions">
+            <button
+              type="button"
+              className="fp-control-primary"
+              onClick={runFailoverSimulation}
+              disabled={simulationState === "running"}
+            >
+              <Zap size={15} />
+              {simulationState === "running" ? "Simulating…" : "Simulate Crash"}
+            </button>
+            {simulationState === "complete" && (
+              <span className="fp-simulation-result" role="status">
+                <Check size={14} /> Simulation complete
+              </span>
+            )}
+          </div>
+        </article>
 
-        <OperationalEventFeed
-          events={runtimeStatus.connected ? runtimeStatus.events : null}
-          connected={runtimeStatus.connected}
-          title="Runtime event stream"
-        />
-      </div>
-
-      <section className="fp-control-panel fp-shield-panel">
-        <span className="fp-shield-icon"><Sparkles size={18} /></span>
-        <div>
-          <span>FAULTPLANE SHIELD™ PRO</span>
-          <h2>$299/mo + $29/node</h2>
-          <p>Kernel guard, hard spend caps, multi-node GPU failover, and priority support.</p>
-        </div>
-        <Link href="/pro" className="fp-control-secondary">Compare plans <ArrowUpRight size={14} /></Link>
+        <article className="fp-bento-card fp-connect-card">
+          <header className="fp-bento-card-heading">
+            <div>
+              <span className="fp-bento-eyebrow">QUICKSTART</span>
+              <h2>60-Second Connect</h2>
+            </div>
+          </header>
+          <div className="fp-connect-segments" role="tablist" aria-label="Connect steps" data-active-step={activeConnectStep}>
+            <span className="fp-connect-segment-pill" aria-hidden="true" />
+            {CONNECT_STEPS.map((step, index) => (
+              <button
+                type="button"
+                role="tab"
+                id={`fp-connect-tab-${index}`}
+                aria-selected={activeConnectStep === index}
+                aria-controls="fp-connect-panel"
+                className={activeConnectStep === index ? "is-active" : ""}
+                key={step}
+                onClick={() => setActiveConnectStep(index as ConnectStep)}
+              >
+                {step}
+              </button>
+            ))}
+          </div>
+          <div
+            className="fp-connect-panel"
+            id="fp-connect-panel"
+            role="tabpanel"
+            aria-labelledby={`fp-connect-tab-${activeConnectStep}`}
+          >
+            {activeConnectStep === 0 && (
+              <div className="fp-connect-step">
+                <h3>Generate API Key</h3>
+                <RuntimeApiKeyManager userId={initialUser.id} onKeyCreated={setRuntimeKey} />
+                <Link href="/api-keys" className="fp-control-link">Manage keys <ArrowUpRight size={13} /></Link>
+              </div>
+            )}
+            {activeConnectStep === 1 && (
+              <div className="fp-connect-step">
+                <h3>Start Go Daemon</h3>
+                <pre><code>{DAEMON_COMMAND}</code></pre>
+                <div className="fp-quickstart-actions">
+                  <CopyButton value={DAEMON_COMMAND} onCopy={copyText} label="Copy command" />
+                </div>
+              </div>
+            )}
+            {activeConnectStep === 2 && (
+              <div className="fp-connect-step">
+                <h3>Drop in one SDK line</h3>
+                <div className="fp-sdk-tabs" role="tablist" aria-label="SDK language">
+                  {SDK_TABS.map((tab) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeSdkTab === tab}
+                      className={activeSdkTab === tab ? "is-active" : ""}
+                      key={tab}
+                      onClick={() => setActiveSdkTab(tab)}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+                <pre><code>{activeSdkSnippet}</code></pre>
+                <div className="fp-quickstart-actions">
+                  <CopyButton value={activeSdkSnippet} onCopy={copyText} label="Copy SDK line" />
+                </div>
+              </div>
+            )}
+          </div>
+          <p className="fp-connect-base-url"><code>{DAEMON_BASE_URL}</code></p>
+        </article>
       </section>
-
-      {dialogOpen && (
-        <div className="fp-control-modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setDialogOpen(false);
-        }}>
-          <section className="fp-control-modal" role="dialog" aria-modal="true" aria-labelledby="fp-connect-title">
-            <div className="fp-control-modal-heading">
-              <span className="fp-control-metric-icon blue"><Server size={18} /></span>
-              <button type="button" aria-label="Close dialog" onClick={() => setDialogOpen(false)}>×</button>
-            </div>
-            <span className="fp-step-number">LOCAL SETUP</span>
-            <h2 id="fp-connect-title">Connect your local daemon</h2>
-            <p>Start FaultPlane from your terminal, then point your SDK to the local endpoint.</p>
-            <pre><code>{daemonCommand}</code></pre>
-            <div className="fp-modal-base-url"><code>{daemonBaseUrl}</code></div>
-            <div className="fp-control-modal-actions">
-              <CopyButton value={daemonCommand} onCopy={copyText} label="Copy setup command" />
-              <button type="button" className="fp-control-primary" onClick={() => setDialogOpen(false)}>Done</button>
-            </div>
-          </section>
-        </div>
-      )}
-      {upgradeFeature && (
-        <ShieldProUpgradeModal feature={upgradeFeature} onClose={() => setUpgradeFeature("")} />
-      )}
-
-      <div className="fp-control-account">
-        <span>{user.email}</span>
-        <button type="button" onClick={() => void signOut()} disabled={isSigningOut}>
-          {isSigningOut ? "Signing out..." : "Sign Out"}
-        </button>
-      </div>
     </section>
   );
 }

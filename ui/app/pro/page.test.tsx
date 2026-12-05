@@ -39,5 +39,9 @@ describe("Shield Pro plan comparison", () => {
     );
     expect(container.textContent).toContain("Free Core");
     expect(container.textContent).toContain("Hard $/hr Runaway-Token Spend Caps");
+    expect(container.textContent).toContain("GPU plans from $328/mo");
+    expect(container.textContent).toContain("Team-reviewed Shield™ Pro requests");
+    expect(container.textContent).not.toContain("Request flow; no payment is processed here");
+    expect(container.textContent).not.toContain("No charge or license activation occurs on this page.");
   });
 });

@@ -47,5 +47,7 @@ describe("production sidebar", () => {
     ]);
     expect(links.find((link) => link.getAttribute("href") === "/pro")?.textContent).toContain("PRO");
     expect(container.querySelector(".fp-pro-upgrade-link")?.getAttribute("href")).toBe("/pro");
+    expect(container.querySelector(".fp-sidebar-bottom")).toBeNull();
+    expect(container.querySelector(".fp-workspace-switch")?.textContent).toContain("example@example.com");
   });
 });

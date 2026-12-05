@@ -4,6 +4,8 @@ export type DaemonMetrics = {
   uptime_seconds: number | null;
   active_sessions: number | null;
   checkpoints_total: number;
+  failovers_total: number;
+  last_failover_ms: number | null;
   failover_ms: number | null;
   tokens_preserved: number | null;
   worker_status: string | null;

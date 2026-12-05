@@ -77,7 +77,7 @@ export default function ShieldProUpgradeModal({
         >
           Request Shield™ Pro access <ArrowUpRight size={16} />
         </Link>
-        <p className="fp-runtime-note">Request preview only. No payment is processed or access activated here.</p>
+        <p className="fp-runtime-note">GPU plans from $328/mo · 1–50 node configurations · Team-reviewed requests</p>
         <button type="button" className="fp-upgrade-dismiss" onClick={onClose}>Continue with Free Core</button>
       </section>
     </div>

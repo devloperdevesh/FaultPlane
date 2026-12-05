@@ -37,7 +37,8 @@ describe("Shield Pro billing", () => {
     expect(container.querySelector<HTMLAnchorElement>(".fp-upgrade-cta")?.getAttribute("href")).toBe(
       "/checkout?plan=shield-pro&nodes=3",
     );
-    expect(container.textContent).toContain("No payment is processed");
+    expect(container.textContent).toContain("GPU plans from $328/mo");
+    expect(container.textContent).not.toContain("No payment is processed");
     expect(slider?.max).toBe("50");
   });
 });

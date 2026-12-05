@@ -28,7 +28,7 @@ export default function ProPage() {
         <div className="fp-pro-proof-row">
           <span><Shield size={14} /> Local Go daemon telemetry</span>
           <span>Free Core · Apache-2.0</span>
-          <span>Request flow; no payment is processed here</span>
+          <span>GPU plans from $328/mo · 1–50 node configurations</span>
         </div>
       </header>
 
@@ -79,9 +79,9 @@ export default function ProPage() {
               <span>$299/mo base + $29/node · {nodes} {nodes === 1 ? "node" : "nodes"}</span>
             </div>
             <Link className="fp-plan-cta" href={`/checkout?plan=shield-pro&nodes=${nodes}`}>
-              Activate Shield™ Pro <ArrowRight size={15} />
+              Request Shield™ Pro access <ArrowRight size={15} />
             </Link>
-            <div className="fp-plan-foot">Request review only. No charge or license activation occurs on this page.</div>
+            <div className="fp-plan-foot">Team-reviewed Shield™ Pro requests</div>
           </article>
         </div>
       </section>
