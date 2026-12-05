@@ -86,4 +86,41 @@ describe("encrypted Supabase auth cookies", () => {
     });
     expect(decryptAuthCookie(cookies[1].value, key)).toBe("new-verifier");
   });
+
+  it("splits oversized encrypted sessions into browser-safe cookies and restores them", async () => {
+    vi.stubEnv("AUTH_COOKIE_ENCRYPTION_KEY", key.toString("base64"));
+    const session = "x".repeat(3180);
+    let storedCookies: Array<{ name: string; value: string }> = [];
+    const methods = createEncryptedAuthCookieMethods(
+      () => storedCookies,
+      (cookies) => {
+        storedCookies = cookies.map(({ name, value }) => ({ name, value }));
+      },
+    );
+
+    await methods.setAll([{
+      name: "sb-project-auth-token",
+      value: session,
+      options: { maxAge: 60 },
+    }]);
+
+    expect(storedCookies.length).toBeGreaterThan(1);
+    expect(storedCookies.every(({ value }) => value.length <= 3005)).toBe(true);
+    await expect(methods.getAll()).resolves.toEqual([
+      { name: "sb-project-auth-token", value: session },
+    ]);
+
+    await methods.setAll([{
+      name: "sb-project-auth-token",
+      value: "refreshed-session",
+      options: { maxAge: 60 },
+    }]);
+
+    expect(storedCookies.some(({ name, value }) =>
+      name.endsWith(".fp-chunk-0") && value === "",
+    )).toBe(true);
+    await expect(methods.getAll()).resolves.toEqual([
+      { name: "sb-project-auth-token", value: "refreshed-session" },
+    ]);
+  });
 });
