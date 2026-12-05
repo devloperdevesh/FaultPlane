@@ -6,7 +6,6 @@ import {
   Activity,
   ArrowUpRight,
   Check,
-  CheckCircle2,
   CircleDollarSign,
   Clock3,
   Copy,
@@ -23,7 +22,6 @@ import ShieldProUpgradeModal from "@/components/billing/ShieldProUpgradeModal";
 import ManualFaultTestButton from "@/components/runtime/ManualFaultTestButton";
 import OperationalEventFeed from "@/components/runtime/OperationalEventFeed";
 import { useRuntimeStatus } from "@/lib/useRuntimeStatus";
-import type { RuntimeEvent } from "@/lib/runtimeStatus";
 
 type AuthenticatedProfile = { id: string; email: string; name: string };
 type SdkTab = "Python · OpenAI" | "TypeScript" | "vLLM" | "cURL";
