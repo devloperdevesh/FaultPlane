@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth/requireAuth";
 import { createClient } from "@/lib/supabase/server";
@@ -84,12 +84,13 @@ export async function POST(request: Request) {
   }
 
   const key = `fp_live_${randomBytes(12).toString("hex")}`;
+  const keyDigest = await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   const metadata = {
     id: randomUUID(),
     user_id: authorization.userId,
     name,
     key_prefix: `${key.slice(0, 14)}...`,
-    key_hash: createHash("sha256").update(key).digest("hex"),
+    key_hash: Buffer.from(keyDigest).toString("hex"),
     created_at: new Date().toISOString(),
     revoked_at: null,
   };

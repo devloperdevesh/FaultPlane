@@ -1,11 +1,13 @@
 import AuthScreen from "@/components/admin/AuthScreen";
-import { isServerAuthConfigured } from "@/lib/auth/isServerAuthConfigured";
+import { getServerAuthReadiness } from "@/lib/auth/isServerAuthConfigured";
+import { connection } from "next/server";
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string | string[] }>;
 }) {
+  await connection();
   const { error } = await searchParams;
   const authError =
     error === "auth_failed"
@@ -13,5 +15,12 @@ export default async function LoginPage({
       : error === "auth_unavailable"
         ? "Authentication is unavailable until the server configuration is completed."
         : undefined;
-  return <AuthScreen mode="login" authError={authError} authAvailable={isServerAuthConfigured()} />;
+  const { hasValidEncryptionKey, hasSupabaseEnv } = getServerAuthReadiness();
+  return (
+    <AuthScreen
+      mode="login"
+      authError={authError}
+      isServerAuthReady={hasValidEncryptionKey && hasSupabaseEnv}
+    />
+  );
 }

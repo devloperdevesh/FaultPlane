@@ -1,6 +1,14 @@
 import AuthScreen from "@/components/admin/AuthScreen";
-import { isServerAuthConfigured } from "@/lib/auth/isServerAuthConfigured";
+import { getServerAuthReadiness } from "@/lib/auth/isServerAuthConfigured";
+import { connection } from "next/server";
 
-export default function SignupPage() {
-  return <AuthScreen mode="signup" authAvailable={isServerAuthConfigured()} />;
+export default async function SignupPage() {
+  await connection();
+  const { hasValidEncryptionKey, hasSupabaseEnv } = getServerAuthReadiness();
+  return (
+    <AuthScreen
+      mode="signup"
+      isServerAuthReady={hasValidEncryptionKey && hasSupabaseEnv}
+    />
+  );
 }

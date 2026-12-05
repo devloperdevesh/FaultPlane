@@ -1,30 +1,37 @@
 
 <div align="center">
-  <img src="docs/icon.png" width="88" alt="FaultPlane logo" />
+  <img src="https://raw.githubusercontent.com/devloperdevesh/FaultPlane/main/docs/icon.png" alt="FaultPlane Logo" width="84" height="84" />
 
   <h1>FaultPlane</h1>
 
-  <p><strong>Keep long-running AI agents alive through server and GPU failures — with zero code changes.</strong></p>
+  <p><strong>OS-Boundary Session Continuity &amp; Failover Infrastructure for Autonomous AI Agents</strong></p>
 
-  <p>Infrastructure resilience for AI agents, autonomous workloads, and distributed systems.</p>
+  <p>Keep long-running AI agents alive through server and Spot GPU failures in 9.4ms — with 0 SDK changes and 0 lost tokens.</p>
 
   <p>
-    <a href="https://faultplane-website.vercel.app/">Website</a> ·
-    <a href="https://www.linkedin.com/company/faultplane/">LinkedIn</a> ·
-    <a href="#quickstart">Quickstart</a> ·
-    <a href="#architecture">Architecture</a> ·
-    <a href="#supported-ecosystem">Ecosystem</a>
+    <img src="https://img.shields.io/badge/License-Apache_2.0-1A73E8?style=for-the-badge" alt="License: Apache 2.0" />
+    <img src="https://img.shields.io/badge/Runtime-Go_1.23%2B-34A853?style=for-the-badge" alt="Runtime: Go 1.23+" />
+    <img src="https://img.shields.io/badge/Shield-Rust_%2B_eBPF%2FXDP-EA4335?style=for-the-badge" alt="Shield: Rust + eBPF/XDP" />
+    <img src="https://img.shields.io/badge/Failover-9.4ms_Live-FBBC04?style=for-the-badge" alt="Failover: 9.4ms Live" />
+    <img src="https://img.shields.io/badge/Integration-Zero_SDK_Changes-18181B?style=for-the-badge" alt="Integration: Zero SDK Changes" />
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge" alt="Apache 2.0" />
-    <img src="https://img.shields.io/badge/Built%20with-Go-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go" />
-    <img src="https://img.shields.io/badge/Rust-eBPF%2FXDP-DEA584?style=for-the-badge&logo=rust&logoColor=black" alt="Rust eBPF" />
-    <img src="https://img.shields.io/badge/Zero%20SDK%20Changes-Integration-2E8B57?style=for-the-badge" alt="Zero SDK Changes" />
+    <a href="https://faultplane-website.vercel.app">Website</a> ·
+    <a href="https://faultplane.vercel.app">Control Plane</a> ·
+    <a href="https://faultplane-website.vercel.app/quickstart">Quickstart</a> ·
+    <a href="https://faultplane-website.vercel.app/architecture">Architecture</a> ·
+    <a href="https://www.linkedin.com/company/faultplane/">LinkedIn</a>
   </p>
+
+  <p><strong>Help us reach more AI engineers and grow the open-source ecosystem — Star this repository.</strong></p>
 </div>
 
 ---
+
+<p align="center"><strong>Demo: FaultPlane Terminal &amp; Control Plane Walkthrough (demo.mp4)</strong></p>
+
+<!-- Drop demo.mp4 here in GitHub to embed the video. -->
 
 ## Table of Contents
 

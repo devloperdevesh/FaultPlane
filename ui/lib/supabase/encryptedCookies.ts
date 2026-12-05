@@ -25,16 +25,16 @@ type EncryptedCookieMethods = {
 };
 
 export function getAuthCookieEncryptionKey() {
-  const encodedKey = process.env[KEY_ENV_NAME];
+  const encodedKey = process.env[KEY_ENV_NAME]?.trim();
   if (!encodedKey) {
-    throw new Error(`${KEY_ENV_NAME} must be configured as a 32-byte base64 secret.`);
+    throw new Error(`${KEY_ENV_NAME} must be configured as a base64 secret containing at least 32 bytes.`);
   }
 
   const key = Buffer.from(encodedKey, "base64");
-  if (key.length !== 32 || key.toString("base64") !== encodedKey) {
-    throw new Error(`${KEY_ENV_NAME} must be configured as a 32-byte base64 secret.`);
+  if (key.length < 32 || key.toString("base64") !== encodedKey) {
+    throw new Error(`${KEY_ENV_NAME} must be configured as a base64 secret containing at least 32 bytes.`);
   }
-  return key;
+  return key.subarray(0, 32);
 }
 
 export function isSupabaseAuthCookie(name: string) {

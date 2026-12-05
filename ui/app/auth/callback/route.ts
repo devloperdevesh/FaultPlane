@@ -1,20 +1,20 @@
 ﻿import { NextResponse } from 'next/server'
+import { getRequestOrigin } from '@/lib/auth/requestOrigin'
 import { createClient } from '@/lib/supabase/server'
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
-  const forwardedHost = request.headers.get('x-forwarded-host')
-  const resolvedOrigin = forwardedHost ? `https://${forwardedHost}` : origin
+  const { searchParams } = new URL(request.url)
+  const resolvedOrigin = getRequestOrigin(request)
   const code = searchParams.get('code')
   const next = searchParams.get('next') ?? '/dashboard'
-  const requestedNext = searchParams.get('flow') === 'recovery' && next === '/dashboard'
-    ? '/reset-password'
-    : next
-  const redirectPath = requestedNext.startsWith('/')
-    && !requestedNext.startsWith('//')
-    && !requestedNext.includes('\\')
-    ? requestedNext
+  const safeNext = next.startsWith('/')
+    && !next.startsWith('//')
+    && !next.includes('\\')
+    ? next
     : '/dashboard'
+  const redirectPath = searchParams.get('flow') === 'recovery' && safeNext === '/dashboard'
+    ? '/reset-password'
+    : safeNext
 
   if (code) {
     try {

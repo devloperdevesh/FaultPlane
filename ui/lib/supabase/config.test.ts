@@ -26,4 +26,11 @@ describe("getSupabaseConfig", () => {
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-key",
     })).toEqual({ url: "http://127.0.0.1:54321", anonKey: "public-key" });
   });
+
+  it("trims trailing whitespace from public Supabase environment values", () => {
+    expect(getSupabaseConfig({
+      NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co/\n",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-key\n",
+    })).toEqual({ url: "https://project.supabase.co", anonKey: "public-key" });
+  });
 });

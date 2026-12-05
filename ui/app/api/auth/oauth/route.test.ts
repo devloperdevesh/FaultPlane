@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { signInWithOAuth: mocks.signInWithOAuth } }),
 }));
+vi.mock("server-only", () => ({}));
 
 import { GET } from "./route";
 
@@ -56,6 +57,16 @@ describe("server OAuth redirects", () => {
 
     expect(mocks.signInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({
       options: expect.objectContaining({ redirectTo: "https://faultplane.vercel.app/auth/callback" }),
+    }));
+  });
+
+  it("ignores an untrusted forwarded host", async () => {
+    await GET(new NextRequest("https://faultplane.test/api/auth/oauth?provider=google", {
+      headers: { "x-forwarded-host": "attacker.example" },
+    }));
+
+    expect(mocks.signInWithOAuth).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ redirectTo: "https://faultplane.test/auth/callback" }),
     }));
   });
 
