@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getRequestOrigin } from "@/lib/auth/requestOrigin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -7,8 +8,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unsupported OAuth provider." }, { status: 400 });
   }
 
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const resolvedOrigin = forwardedHost ? `https://${forwardedHost}` : request.nextUrl.origin;
+  const resolvedOrigin = getRequestOrigin(request);
   const requestedRedirectTo = request.nextUrl.searchParams.get("redirectTo");
   const callbackUrl = `${resolvedOrigin}/auth/callback`;
   const redirectTo = requestedRedirectTo === callbackUrl ? requestedRedirectTo : callbackUrl;

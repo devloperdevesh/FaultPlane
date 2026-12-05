@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { exchangeCodeForSession: mocks.exchangeCodeForSession } }),
 }));
+vi.mock("server-only", () => ({}));
 
 import { GET } from "./route";
 
@@ -57,6 +58,27 @@ describe("OAuth callback redirects", () => {
     const response = await GET(request);
 
     expect(response.headers.get("location")).toBe("https://faultplane.vercel.app/dashboard");
+  });
+
+  it("ignores an untrusted forwarded host", async () => {
+    const request = new Request("https://faultplane.test/auth/callback?code=mock-code", {
+      headers: { "x-forwarded-host": "attacker.example" },
+    });
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+  });
+
+  it("uses the forwarded HTTPS host for failed callback redirects", async () => {
+    mocks.exchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
+    const request = new Request("http://localhost:3000/auth/callback?code=mock-code", {
+      headers: { "x-forwarded-host": "faultplane.vercel.app" },
+    });
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.vercel.app/login?error=auth_failed");
   });
 
   it("redirects recovery sessions to the password reset page", async () => {

@@ -31,6 +31,37 @@ afterEach(() => {
 });
 
 describe("runtime API key manager", () => {
+  it("reveals a newly generated full key in a copyable one-time banner", async () => {
+    const generatedKey = "fp_live_0123456789abcdef01234567";
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return Response.json({
+          key: generatedKey,
+          keyRecord: { ...savedKey, key_prefix: `${generatedKey.slice(0, 14)}...` },
+          fallback: false,
+        });
+      }
+      return Response.json({ keys: [], fallback: false });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await act(async () => {
+      root.render(<RuntimeApiKeyManager userId="user-123" />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(".fp-runtime-key-actions button")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector(".fp-new-key-reveal code")?.textContent).toBe(generatedKey);
+    expect(container.querySelector(".fp-new-key-reveal button")?.textContent).toContain("Copy key");
+    expect(container.textContent).toContain("Full key is shown once.");
+  });
+
   it("loads saved keys and revokes them through the user-scoped API", async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "DELETE") {

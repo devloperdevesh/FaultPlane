@@ -25,19 +25,28 @@ describe("encrypted Supabase auth cookies", () => {
 
   it("rejects tampered encrypted cookies", () => {
     const encrypted = encryptAuthCookie("session-value", key);
-    const tampered = `${encrypted.slice(0, -1)}${encrypted.endsWith("A") ? "B" : "A"}`;
+    const payloadStart = "fp1_".length;
+    const changedCharacter = encrypted[payloadStart] === "A" ? "B" : "A";
+    const tampered = `${encrypted.slice(0, payloadStart)}${changedCharacter}${encrypted.slice(payloadStart + 1)}`;
 
     expect(() => decryptAuthCookie(tampered, key)).toThrow();
   });
 
-  it("requires a canonical 32-byte deployment secret", () => {
+  it("requires a canonical deployment secret containing at least 32 bytes", () => {
     vi.stubEnv("AUTH_COOKIE_ENCRYPTION_KEY", key.toString("base64"));
     expect(getAuthCookieEncryptionKey()).toEqual(key);
 
     vi.stubEnv("AUTH_COOKIE_ENCRYPTION_KEY", "not-a-key");
     expect(() => getAuthCookieEncryptionKey()).toThrow(
-      "AUTH_COOKIE_ENCRYPTION_KEY must be configured as a 32-byte base64 secret.",
+      "AUTH_COOKIE_ENCRYPTION_KEY must be configured as a base64 secret containing at least 32 bytes.",
     );
+  });
+
+  it("accepts deployment whitespace and uses 32 bytes from longer base64 secrets", () => {
+    const longerKey = Buffer.alloc(40, 9);
+    vi.stubEnv("AUTH_COOKIE_ENCRYPTION_KEY", `${longerKey.toString("base64")}\n`);
+
+    expect(getAuthCookieEncryptionKey()).toEqual(longerKey.subarray(0, 32));
   });
 
   it("encrypts Supabase session and PKCE cookies and marks them HttpOnly", async () => {

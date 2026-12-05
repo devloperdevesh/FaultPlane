@@ -196,7 +196,7 @@ describe("Supabase authentication flows", () => {
   });
 
   it("explains why sign-in is disabled without exposing configuration details", () => {
-    render(<AuthScreen mode="login" authAvailable={false} />);
+    render(<AuthScreen mode="login" isServerAuthReady={false} />);
 
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       "Sign-in is unavailable. The app owner needs to configure Supabase and the server session-encryption secret.",
