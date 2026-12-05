@@ -39,37 +39,60 @@ describe("OAuth callback redirects", () => {
     expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
   });
 
-  it("ignores a next parameter and redirects strictly to dashboard", async () => {
+  it("redirects to a same-origin next path", async () => {
     const request = new Request(
-      "https://faultplane.test/auth/callback?code=mock-code&next=%2Fdashboard",
+      "https://faultplane.test/auth/callback?code=mock-code&next=%2Fsettings",
     );
 
     const response = await GET(request);
 
-    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.headers.get("location")).toBe("https://faultplane.test/settings");
   });
 
-  it("redirects password recovery sessions strictly to the dashboard", async () => {
+  it("uses the forwarded HTTPS host for successful redirects", async () => {
+    const request = new Request("http://localhost:3000/auth/callback?code=mock-code", {
+      headers: { "x-forwarded-host": "faultplane.vercel.app" },
+    });
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.vercel.app/dashboard");
+  });
+
+  it("redirects recovery sessions to the password reset page", async () => {
     const request = new Request(
-      "https://faultplane.test/auth/callback?code=mock-code&next=%2Freset-password",
+      "https://faultplane.test/auth/callback?code=mock-code&flow=recovery",
     );
 
     const response = await GET(request);
 
-    expect(response.headers.get("location")).toBe("https://faultplane.test/dashboard");
+    expect(response.headers.get("location")).toBe("https://faultplane.test/reset-password");
   });
 
   it("sends failed exchanges to the login error state", async () => {
-    mocks.exchangeCodeForSession.mockResolvedValue({ error: new Error("invalid code") });
+    const error = new Error("invalid code");
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.exchangeCodeForSession.mockResolvedValue({ error });
     const request = new Request("https://faultplane.test/auth/callback?code=invalid");
+
+    const response = await GET(request);
+
+    expect(response.headers.get("location")).toBe("https://faultplane.test/login?error=auth_failed");
+    expect(errorLog).toHaveBeenCalledWith("OAuth callback code exchange failed:", error);
+    errorLog.mockRestore();
+  });
+
+  it("does not redirect to an internal page unless session exchange returns a session", async () => {
+    mocks.exchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
+    const request = new Request("https://faultplane.test/auth/callback?code=mock-code");
 
     const response = await GET(request);
 
     expect(response.headers.get("location")).toBe("https://faultplane.test/login?error=auth_failed");
   });
 
-  it("does not redirect to an internal page unless session exchange returns a session", async () => {
-    mocks.exchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
+  it("returns to the login error state when the callback exchange throws", async () => {
+    mocks.exchangeCodeForSession.mockRejectedValue(new Error("network unavailable"));
     const request = new Request("https://faultplane.test/auth/callback?code=mock-code");
 
     const response = await GET(request);

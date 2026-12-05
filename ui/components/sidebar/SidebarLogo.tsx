@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 interface Props {
   collapsed?: boolean;
 }
@@ -11,15 +13,7 @@ export default function SidebarLogo({ collapsed = false }: Props) {
         collapsed ? "justify-center px-3" : "gap-3 px-5"
       }`}
     >
-      <div className="relative shrink-0">
-        <img
-          src="/favicon.ico"
-          alt="FaultPlane"
-          width={42}
-          height={42}
-          className="h-[42px] w-[42px] rounded-xl border border-white/[0.08] object-cover shadow-[0_0_30px_rgba(255,255,255,0.06)]"
-        />
-      </div>
+      <Image src="/icon.png" alt="FaultPlane logo" width={38} height={38} className="h-[38px] w-[38px] shrink-0 object-contain" />
 
       {!collapsed && (
         <div className="min-w-0">

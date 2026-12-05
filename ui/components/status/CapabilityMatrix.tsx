@@ -19,62 +19,20 @@ const capabilities = [
 
 export default function CapabilityMatrix() {
   return (
-    <div
-      className="
-    rounded-xl
-    border
-    border-white/10
-    bg-zinc-950
-    p-6
-    "
-    >
-      <h3
-        className="
-    text-sm
-    font-semibold
-    text-white
-    "
-      >
-        Capability Matrix
-      </h3>
+    <section className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-panel)] p-5 shadow-[var(--fp-shadow)] sm:p-6">
+      <div>
+        <h3 className="text-sm font-semibold text-[var(--fp-text)]">Capability Matrix</h3>
+        <p className="mt-1 text-xs leading-5 text-[var(--fp-muted)]">Current runtime isolation posture</p>
+      </div>
 
-      <div
-        className="
-    mt-5
-    space-y-3
-    "
-      >
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {capabilities.map((item) => (
-          <div
-            key={item.name}
-            className="
-    flex
-    justify-between
-    rounded-lg
-    bg-zinc-900
-    p-3
-    "
-          >
-            <span
-              className="
-    text-sm
-    text-zinc-400
-    "
-            >
-              {item.name}
-            </span>
-
-            <span
-              className="
-    text-xs
-    text-emerald-400
-    "
-            >
-              {item.status}
-            </span>
+          <div key={item.name} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg)] px-3.5 py-3">
+            <span className="text-sm text-[var(--fp-text)]">{item.name}</span>
+            <span className="rounded-full bg-[#E8F0FE] px-2.5 py-1 text-xs font-medium text-[#1A73E8]">{item.status}</span>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

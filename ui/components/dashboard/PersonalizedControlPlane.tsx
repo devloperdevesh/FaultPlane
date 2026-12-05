@@ -1,245 +1,384 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Activity, Check, Circle, Clock3, Database, Server, Shield, Zap } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-
-const setupItems = [
-  { id: "daemon", label: "Connect Go Daemon", icon: Server },
-  { id: "standby", label: "Configure Standby Worker", icon: Activity },
-  { id: "token-cap", label: "Enable eBPF Token Cap", icon: Shield },
-  { id: "failover", label: "Test Live Failover", icon: Zap },
-] as const;
-
-const integrations = ["OpenAI SDK", "Anthropic", "vLLM", "LangGraph", "CrewAI", "Linux eBPF"];
-const telemetry = [
-  { label: "Active Sessions", icon: Activity },
-  { label: "Checkpoints Saved", icon: Database },
-  { label: "Tokens Preserved", icon: Shield },
-  { label: "Failover Latency", icon: Clock3 },
-] as const;
+import Link from "next/link";
+import { useState } from "react";
+import {
+  Activity,
+  ArrowUpRight,
+  Check,
+  CircleDollarSign,
+  Clock3,
+  Copy,
+  KeyRound,
+  Plus,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from "lucide-react";
+import RuntimeApiKeyManager from "@/components/api-keys/RuntimeApiKeyManager";
+import LocalDaemonStatus from "@/components/dashboard/LocalDaemonStatus";
+import ShieldProUpgradeModal from "@/components/billing/ShieldProUpgradeModal";
+import ManualFaultTestButton from "@/components/runtime/ManualFaultTestButton";
+import OperationalEventFeed from "@/components/runtime/OperationalEventFeed";
+import { useRuntimeStatus } from "@/lib/useRuntimeStatus";
 
 type AuthenticatedProfile = { id: string; email: string; name: string };
+type SdkTab = "Python · OpenAI" | "TypeScript" | "vLLM" | "cURL";
 
-function getUserName(user: AuthenticatedProfile | null) {
-  const fullName = user?.name;
-  return typeof fullName === "string" && fullName.trim()
-    ? fullName.trim()
-    : user?.email?.split("@")[0] || "Engineer";
+const SDK_TABS: SdkTab[] = ["Python · OpenAI", "TypeScript", "vLLM", "cURL"];
+const daemonCommand = "git clone https://github.com/devloperdevesh/FaultPlane.git && cd FaultPlane && go run ./cmd/daemon";
+const daemonBaseUrl = 'base_url="http://localhost:8080/v1"';
+
+function getUserName(user: AuthenticatedProfile) {
+  return user.name.trim() || user.email.split("@")[0] || "Builder";
 }
 
-function getSavedSetupItems(userId: string) {
-  try {
-    const saved = window.localStorage.getItem(`faultplane:setup:v1:${userId}`);
-    if (!saved) return { items: [], error: "" };
+function CopyButton({
+  value,
+  label = "Copy",
+  onCopy,
+}: {
+  value: string;
+  label?: string;
+  onCopy: (value: string) => Promise<void>;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
 
-    const parsed: unknown = JSON.parse(saved);
-    if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
-      throw new Error("Saved setup checklist has an invalid format.");
+  async function copy() {
+    try {
+      await onCopy(value);
+      setCopied(true);
+      setCopyError("");
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch (error) {
+      setCopied(false);
+      setCopyError(error instanceof Error ? error.message : "Unable to copy to clipboard.");
     }
-
-    return {
-      items: parsed.filter((id) => setupItems.some((item) => item.id === id)),
-      error: "",
-    };
-  } catch (error) {
-    return {
-      items: [],
-      error: error instanceof Error ? error.message : "Unable to load your setup checklist.",
-    };
   }
+
+  return (
+    <>
+      <button className="fp-control-copy" type="button" onClick={() => void copy()}>
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+        {copied ? "Copied" : label}
+      </button>
+      {copyError && <span className="fp-control-error" role="alert">{copyError}</span>}
+    </>
+  );
+}
+
+function ProBadge() {
+  return <span className="fp-pro-badge">PRO</span>;
 }
 
 export default function PersonalizedControlPlane({
   initialUser,
 }: {
-  initialUser?: { id: string; email: string; name: string };
+  initialUser: AuthenticatedProfile;
 }) {
-  const [authClient] = useState(() => {
-    try {
-      return { client: createClient(), error: "" };
-    } catch (error) {
-      return {
-        client: null,
-        error: error instanceof Error ? error.message : "Unable to initialize authentication.",
-      };
-    }
-  });
-  const [user, setUser] = useState<AuthenticatedProfile | null>(initialUser ?? null);
-  const [ownedClusterCount, setOwnedClusterCount] = useState<number | null>(null);
+  const user = initialUser;
+  const userName = getUserName(user);
+  const { status: runtimeStatus, checking: runtimeChecking } = useRuntimeStatus();
+  const [runtimeKey, setRuntimeKey] = useState("");
+  const [copyError, setCopyError] = useState("");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [profileError, setProfileError] = useState(authClient.error);
-  const [completedItems, setCompletedItems] = useState<string[]>([]);
-  const [workspaceError, setWorkspaceError] = useState("");
+  const [signOutError, setSignOutError] = useState("");
+  const [activeSdkTab, setActiveSdkTab] = useState<SdkTab>("Python · OpenAI");
+  const metrics = runtimeStatus.connected ? runtimeStatus.metrics : null;
+  const workerList = runtimeStatus.connected ? runtimeStatus.workers : null;
+  const apiKeyForSnippets = runtimeKey || "fp_live_<generate-a-key>";
 
-  useEffect(() => {
-    if (!authClient.client) return;
-    let active = true;
+  const sdkSnippets: Record<SdkTab, string> = {
+    "Python · OpenAI": `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")\nresponse = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "Hello"}])`,
+    TypeScript: `const client = new OpenAI({ baseURL: "http://localhost:8080/v1", apiKey: "${apiKeyForSnippets}" });\nconst response = await client.chat.completions.create({ model: "gpt-4o-mini", messages: [{ role: "user", content: "Hello" }] });`,
+    vLLM: `client = OpenAI(base_url="http://localhost:8080/v1", api_key="${apiKeyForSnippets}")\nresponse = client.chat.completions.create(model="your-vllm-model", messages=[{"role": "user", "content": "Hello"}])`,
+    "cURL": `curl http://localhost:8080/v1/chat/completions -H "Authorization: Bearer ${apiKeyForSnippets}" -H "Content-Type: application/json" -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}'`,
+  };
+  const activeSdkSnippet = sdkSnippets[activeSdkTab];
 
-    void authClient.client.auth.getUser().then(({ data, error }) => {
-      if (!active) return;
-      if (error) {
-        setProfileError(error.message);
-        return;
-      }
-      if (!data.user) {
-        setProfileError("No authenticated Supabase user was found.");
-        return;
-      }
-      setProfileError("");
-      const metadataName = data.user.user_metadata?.full_name ?? data.user.user_metadata?.name;
-      setUser({
-        id: data.user.id,
-        email: data.user.email ?? "",
-        name:
-          typeof metadataName === "string" && metadataName.trim()
-            ? metadataName.trim()
-            : data.user.email?.split("@")[0] || "Engineer",
-      });
-      const savedSetup = getSavedSetupItems(data.user.id);
-      setCompletedItems(savedSetup.items);
-      setWorkspaceError(savedSetup.error);
-    }).catch((error: unknown) => {
-      if (active) {
-        setProfileError(error instanceof Error ? error.message : "Unable to load your profile.");
-      }
-    });
+  function openUpgrade(feature: string) {
+    setUpgradeFeature(feature);
+  }
 
-    return () => {
-      active = false;
-    };
-  }, [authClient.client]);
-
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-
-    void Promise.all([
-      fetch("/api/resources?type=cluster", { cache: "no-store" }),
-      fetch("/api/resources?type=workload", { cache: "no-store" }),
-    ]).then(async ([clusterResponse, workloadResponse]) => {
-      if (!active) return;
-      if (!clusterResponse.ok || !workloadResponse.ok) return;
-      const clusterPayload = await clusterResponse.json() as { resources?: unknown[] };
-      const workloadPayload = await workloadResponse.json() as { resources?: unknown[] };
-      if (clusterPayload.resources && workloadPayload.resources) {
-        setOwnedClusterCount(clusterPayload.resources.length + workloadPayload.resources.length);
-      }
-    }).catch(() => {
-      if (active) setOwnedClusterCount(null);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [user]);
+  async function copyText(value: string) {
+    if (!navigator.clipboard?.writeText) {
+      const error = "Clipboard access is unavailable in this browser.";
+      setCopyError(error);
+      throw new Error(error);
+    }
+    await navigator.clipboard.writeText(value);
+    setCopyError("");
+  }
 
   async function signOut() {
-    if (!authClient.client) return;
     setIsSigningOut(true);
-    setProfileError("");
-    const { error } = await authClient.client.auth.signOut();
-    if (error) {
-      setProfileError(error.message);
-      setIsSigningOut(false);
-      return;
-    }
-    window.location.replace("/login");
-  }
-
-  function toggleSetupItem(id: string) {
-    if (!user) return;
-    const next = completedItems.includes(id)
-      ? completedItems.filter((item) => item !== id)
-      : [...completedItems, id];
-    setCompletedItems(next);
-    setWorkspaceError("");
-
+    setSignOutError("");
     try {
-      window.localStorage.setItem(`faultplane:setup:v1:${user.id}`, JSON.stringify(next));
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) {
+        setSignOutError(result.error || "Unable to sign out. Please try again.");
+        return;
+      }
+      window.location.replace("/login");
     } catch (error) {
-      setWorkspaceError(error instanceof Error ? error.message : "Unable to save your setup checklist.");
+      setSignOutError(error instanceof Error ? error.message : "Unable to sign out. Please try again.");
+    } finally {
+      setIsSigningOut(false);
     }
   }
 
-  const userName = getUserName(user);
+  const sessionValue = metrics?.active_sessions ?? (runtimeStatus.connected ? "—" : "0");
+  const sessionHint = metrics
+    ? metrics.active_sessions === null ? "Not reported by the Go daemon" : "Live count reported by the Go daemon"
+    : runtimeChecking ? "Checking local daemon…" : "Start Go daemon to stream live sessions";
+  const failoverValue = metrics?.failover_ms === null || !metrics ? "—" : `${metrics.failover_ms.toFixed(2)} ms`;
+  const failoverHint = metrics
+    ? metrics.failover_ms === null ? "Awaiting a reported worker handoff measurement" : "Failover measurement reported by the Go daemon"
+    : "Awaiting first live worker handoff";
+  const checkpointValue = metrics ? metrics.checkpoints_total.toLocaleString() : "0";
+  const checkpointHint = metrics ? "Checkpoint counter reported by the Go daemon" : "Ring buffer idle";
+  const daemonValue = metrics ? metrics.status : runtimeChecking ? "Checking" : "Offline";
+
+  const liveWorkerRows = (workerList ?? []).map((worker) => (
+    <article className="fp-runtime-worker" key={worker.id}>
+      <span className="fp-runtime-worker-dot" aria-hidden="true" />
+      <div>
+        <strong>{worker.id}</strong>
+        <small>{worker.status}{worker.region ? ` · ${worker.region}` : ""}</small>
+      </div>
+    </article>
+  ));
 
   return (
-    <section className="fp-personal-control" aria-labelledby="fp-personal-greeting">
-      <header className="fp-personal-heading">
-        <div>
-          <div className="fp-personal-eyebrow">YOUR CONTROL PLANE</div>
-          <h1 id="fp-personal-greeting">Hey {userName}, let&apos;s configure your FaultPlane runtime</h1>
-          <p>Connect your runtime, configure recovery, and keep your AI workloads resilient.</p>
+    <section className="fp-control-plane" aria-labelledby="fp-control-plane-title">
+      <header className="fp-welcome-card">
+        <div className="fp-welcome-copy">
+          <div className="fp-welcome-status-row">
+            <span className="fp-control-eyebrow">
+              <i aria-hidden="true" />
+              LOCAL RUNTIME CONTROL PLANE
+            </span>
+            <span className="fp-free-tier">FREE TIER · APACHE-2.0</span>
+            <LocalDaemonStatus connected={runtimeStatus.connected} checking={runtimeChecking} />
+          </div>
+          <h1 id="fp-control-plane-title">Hey {userName}, welcome to your FaultPlane Control Plane.</h1>
+          <p>Inspect authentic local daemon telemetry, manage runtime keys, and connect your agent SDK.</p>
         </div>
-        <div className="fp-personal-actions">
-          <span className="fp-personal-account">{user?.email || "Loading your account…"}</span>
-          <button type="button" className="fp-personal-signout" onClick={signOut} disabled={!authClient.client || isSigningOut}>
-            {isSigningOut ? "Signing out…" : "Sign Out"}
+        <div className="fp-welcome-actions">
+          <Link href="/clusters" className="fp-control-primary">
+            <Plus size={16} /> View Clusters
+          </Link>
+          <button type="button" className="fp-control-secondary" onClick={() => setDialogOpen(true)}>
+            <Server size={15} /> Connect Local Daemon
           </button>
         </div>
       </header>
 
-      {profileError && <p className="fp-personal-error" role="alert">{profileError}</p>}
-      {workspaceError && <p className="fp-personal-error" role="alert">{workspaceError}</p>}
+      {signOutError && <p className="fp-control-error" role="alert">{signOutError}</p>}
+      {copyError && <p className="fp-control-error" role="alert">{copyError}</p>}
 
-      <div className="fp-personal-grid">
-        <section className="fp-personal-panel fp-setup-panel">
-          <div className="fp-personal-panel-heading">
-            <div><span>GET STARTED</span><h2>Quick setup</h2></div>
-            <small>
-              {completedItems.length} of {setupItems.length} complete
-              {ownedClusterCount !== null ? ` · ${ownedClusterCount} owned resources` : ""}
-            </small>
+      <section className="fp-control-metrics" aria-label="Live runtime metrics">
+        <article className="fp-control-metric">
+          <span className="fp-control-metric-icon blue"><Activity size={19} /></span>
+          <div>
+            <span>Active Agent Sessions</span>
+            <strong className="tabular-nums">{sessionValue}</strong>
+            <small>{sessionHint}</small>
           </div>
-          <div className="fp-setup-list">
-            {setupItems.map(({ id, label, icon: Icon }) => {
-              const isComplete = completedItems.includes(id);
-              return (
+        </article>
+        <article className="fp-control-metric">
+          <span className="fp-control-metric-icon green"><Clock3 size={19} /></span>
+          <div>
+            <span>Measured Failover Latency</span>
+            <strong className="tabular-nums">{failoverValue}</strong>
+            <small>{failoverHint}</small>
+          </div>
+        </article>
+        <article className="fp-control-metric">
+          <span className="fp-control-metric-icon yellow"><ShieldCheck size={19} /></span>
+          <div>
+            <span>Checkpoints Recorded</span>
+            <strong className="tabular-nums">{checkpointValue}</strong>
+            <small>{checkpointHint}</small>
+          </div>
+        </article>
+        <article className="fp-control-metric">
+          <span className="fp-control-metric-icon red"><Server size={19} /></span>
+          <div>
+            <span>Daemon Status</span>
+            <strong>{daemonValue}</strong>
+            <small>{metrics ? metrics.service : "Run: go run ./cmd/daemon"}</small>
+          </div>
+        </article>
+      </section>
+
+      <section className="fp-quickstart" aria-labelledby="fp-quickstart-title">
+        <div className="fp-control-section-heading">
+          <div>
+            <span>YOUR FIRST RUNTIME</span>
+            <h2 id="fp-quickstart-title">Quickstart: Connect Your First Agent</h2>
+          </div>
+          <span className="fp-free-tier">FREE TIER</span>
+        </div>
+        <div className="fp-quickstart-grid">
+          <article className="fp-quickstart-card">
+            <span className="fp-step-number">01</span>
+            <div className="fp-quickstart-title"><KeyRound size={17} /><h3>Generate Free Runtime Key</h3></div>
+            <p>Create a scoped key for your local SDK setup.</p>
+            <RuntimeApiKeyManager userId={user.id} onKeyCreated={setRuntimeKey} />
+            <Link href="/api-keys" className="fp-control-link fp-key-manage-link">Manage API keys <ArrowUpRight size={13} /></Link>
+          </article>
+
+          <article className="fp-quickstart-card">
+            <span className="fp-step-number">02</span>
+            <div className="fp-quickstart-title"><Server size={17} /><h3>Start FaultPlane Go Daemon</h3></div>
+            <p>Run the local daemon and let this page detect its live status.</p>
+            <pre><code>{daemonCommand}</code></pre>
+            <div className="fp-quickstart-actions"><CopyButton value={daemonCommand} onCopy={copyText} label="Copy command" /></div>
+          </article>
+
+          <article className="fp-quickstart-card">
+            <span className="fp-step-number">03</span>
+            <div className="fp-quickstart-title"><Zap size={17} /><h3>1-Line SDK Drop-In</h3></div>
+            <p>Choose your client and copy a local connection example.</p>
+            <div className="fp-sdk-tabs" role="tablist" aria-label="SDK snippet language">
+              {SDK_TABS.map((tab) => (
                 <button
                   type="button"
-                  className={`fp-setup-item${isComplete ? " is-complete" : ""}`}
-                  key={id}
-                  aria-pressed={isComplete}
-                  disabled={!user}
-                  onClick={() => toggleSetupItem(id)}
+                  role="tab"
+                  aria-selected={activeSdkTab === tab}
+                  className={activeSdkTab === tab ? "is-active" : ""}
+                  key={tab}
+                  onClick={() => setActiveSdkTab(tab)}
                 >
-                  <span className="fp-setup-item-icon"><Icon size={16} /></span>
-                  <span>{label}</span>
-                  {isComplete ? <Check className="fp-setup-check" size={17} /> : <Circle className="fp-setup-pending" size={17} />}
+                  {tab}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <pre><code>{activeSdkSnippet}</code></pre>
+            <div className="fp-quickstart-actions"><CopyButton value={activeSdkSnippet} onCopy={copyText} label="Copy snippet" /></div>
+          </article>
+        </div>
+        <p className="fp-setup-command-note"><code>{daemonBaseUrl}</code> · Use this base URL in your existing client configuration.</p>
+      </section>
+
+      <section className="fp-pro-controls" aria-label="Shield Pro features">
+        <div className="fp-pro-control-card">
+          <div className="fp-pro-control-copy">
+            <span className="fp-pro-control-icon"><ShieldCheck size={17} /></span>
+            <div><h2>Enable eBPF/XDP Kernel Guard</h2><p>Available with Shield™ Pro.</p></div>
           </div>
+          <button
+            type="button"
+            className="fp-pro-switch"
+            role="switch"
+            aria-checked="false"
+            aria-label="Enable eBPF/XDP Kernel Guard, Shield Pro feature"
+            onClick={() => openUpgrade("eBPF/XDP Kernel Guard")}
+          ><span /></button>
+          <ProBadge />
+        </div>
+        <div className="fp-pro-control-card">
+          <div className="fp-pro-control-copy">
+            <span className="fp-pro-control-icon spend"><CircleDollarSign size={17} /></span>
+            <div><h2>Set $/hr Runaway-Token Spend Cap</h2><p>Configure a hard spend cap with Shield™ Pro.</p></div>
+          </div>
+          <button type="button" className="fp-pro-set-cap" onClick={() => openUpgrade("$/hr Runaway-Token Spend Cap")}>
+            Set spend cap
+          </button>
+          <ProBadge />
+        </div>
+      </section>
+
+      <div className="fp-control-lower-grid">
+        <section className="fp-control-panel fp-cluster-panel" aria-labelledby="fp-cluster-title">
+          <div className="fp-control-section-heading">
+            <div><span>LOCAL RUNTIME</span><h2 id="fp-cluster-title">Workers reported by daemon</h2></div>
+            <span className={`fp-cluster-live${runtimeStatus.connected ? "" : " is-offline"}`}>
+              <i /> {runtimeStatus.connected ? "DAEMON CONNECTED" : runtimeChecking ? "CHECKING DAEMON" : "DAEMON OFFLINE"}
+            </span>
+          </div>
+          {liveWorkerRows.length ? (
+            <div className="fp-runtime-workers">{liveWorkerRows}</div>
+          ) : (
+            <div className="fp-runtime-waiting">
+              {runtimeStatus.connected
+                ? workerList === null ? "Worker details are not reported by this daemon endpoint." : "Daemon connected; no workers are currently reported."
+                : runtimeChecking ? "Checking for live Go daemon workers…" : "No live worker data. Start the Go daemon to report local runtime state."}
+            </div>
+          )}
+          {metrics && (
+            <div className="fp-runtime-facts">
+              <span>Requests <strong className="tabular-nums">{metrics.requests.toLocaleString()}</strong></span>
+              <span>Recoveries <strong className="tabular-nums">{metrics.recoveries.toLocaleString()}</strong></span>
+              <span>Average request latency <strong className="tabular-nums">{metrics.latency.toFixed(2)} ms</strong></span>
+            </div>
+          )}
+          <div className="fp-failover-footer">
+            <span><ShieldCheck size={15} /> Free Core · single-node plan</span>
+            <button type="button" className="fp-worker-pro-add" onClick={() => openUpgrade("Standby GPU Node")}>
+              <Plus size={14} /> Add Standby GPU Node <ProBadge />
+            </button>
+          </div>
+          <ManualFaultTestButton />
         </section>
 
-        <section className="fp-personal-panel fp-integrations-panel">
-          <div className="fp-personal-panel-heading">
-            <div><span>BUILT FOR YOUR STACK</span><h2>Runtime integrations</h2></div>
-          </div>
-          <div className="fp-integration-pills">
-            {integrations.map((integration) => <span key={integration}>{integration}</span>)}
-          </div>
-        </section>
+        <OperationalEventFeed
+          events={runtimeStatus.connected ? runtimeStatus.events : null}
+          connected={runtimeStatus.connected}
+          title="Runtime event stream"
+        />
       </div>
 
-      <section className="fp-personal-panel fp-telemetry-panel">
-        <div className="fp-personal-panel-heading">
-          <div><span>LIVE WORKSPACE SIGNALS</span><h2>Your telemetry</h2></div>
-          <small>User-scoped measurements</small>
+      <section className="fp-control-panel fp-shield-panel">
+        <span className="fp-shield-icon"><Sparkles size={18} /></span>
+        <div>
+          <span>FAULTPLANE SHIELD™ PRO</span>
+          <h2>$299/mo + $29/node</h2>
+          <p>Kernel guard, hard spend caps, multi-node GPU failover, and priority support.</p>
         </div>
-        <div className="fp-telemetry-grid">
-          {telemetry.map(({ label, icon: Icon }) => (
-            <article className="fp-telemetry-card" key={label}>
-              <span className="fp-telemetry-icon"><Icon size={16} /></span>
-              <span className="fp-telemetry-label">{label}</span>
-              <strong aria-label={`${label}: unavailable`}>—</strong>
-              <small>Not available yet</small>
-            </article>
-          ))}
-        </div>
-        <p className="fp-telemetry-note">These measurements will appear when user-scoped runtime telemetry is available.</p>
+        <Link href="/pro" className="fp-control-secondary">Compare plans <ArrowUpRight size={14} /></Link>
       </section>
+
+      {dialogOpen && (
+        <div className="fp-control-modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDialogOpen(false);
+        }}>
+          <section className="fp-control-modal" role="dialog" aria-modal="true" aria-labelledby="fp-connect-title">
+            <div className="fp-control-modal-heading">
+              <span className="fp-control-metric-icon blue"><Server size={18} /></span>
+              <button type="button" aria-label="Close dialog" onClick={() => setDialogOpen(false)}>×</button>
+            </div>
+            <span className="fp-step-number">LOCAL SETUP</span>
+            <h2 id="fp-connect-title">Connect your local daemon</h2>
+            <p>Start FaultPlane from your terminal, then point your SDK to the local endpoint.</p>
+            <pre><code>{daemonCommand}</code></pre>
+            <div className="fp-modal-base-url"><code>{daemonBaseUrl}</code></div>
+            <div className="fp-control-modal-actions">
+              <CopyButton value={daemonCommand} onCopy={copyText} label="Copy setup command" />
+              <button type="button" className="fp-control-primary" onClick={() => setDialogOpen(false)}>Done</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {upgradeFeature && (
+        <ShieldProUpgradeModal feature={upgradeFeature} onClose={() => setUpgradeFeature("")} />
+      )}
+
+      <div className="fp-control-account">
+        <span>{user.email}</span>
+        <button type="button" onClick={() => void signOut()} disabled={isSigningOut}>
+          {isSigningOut ? "Signing out..." : "Sign Out"}
+        </button>
+      </div>
     </section>
   );
 }

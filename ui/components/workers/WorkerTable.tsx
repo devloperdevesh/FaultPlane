@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import WorkerStatus from "./WorkerStatus";
 import WorkerHealth from "./WorkerHealth";
 import { getWorkers, type RuntimeWorker } from "@/lib/api";
+import Link from "next/link";
+import { ArrowRight, Server } from "lucide-react";
 
 export default function WorkerTable() {
   const [workers, setWorkers] = useState<RuntimeWorker[]>([]);
@@ -77,13 +79,13 @@ export default function WorkerTable() {
           <p className="mt-2 text-xs text-zinc-600">{error}</p>
         </div>
       ) : workers.length === 0 ? (
-        <div className="px-6 py-12 text-center">
-          <p className="text-sm text-zinc-400">
-            No workers registered
-          </p>
-          <p className="mt-2 text-xs text-zinc-600">
-            The runtime has not reported any active workers yet.
-          </p>
+        <div className="fp-resource-empty-state fp-workers-empty-state">
+          <span className="fp-empty-icon green"><Server size={20} /></span>
+          <div>
+            <h3>No runtime workers connected</h3>
+            <p>Connect a runtime to register workers and see their health here.</p>
+          </div>
+          <Link className="fp-primary-button" href="/installer">Configure standby worker <ArrowRight size={15} /></Link>
         </div>
       ) : (
         <div className="overflow-x-auto">
