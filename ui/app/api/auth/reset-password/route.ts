@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRequestOrigin } from "@/lib/auth/requestOrigin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: new URL("/auth/callback?flow=recovery", new URL(request.url).origin).toString(),
+      redirectTo: new URL("/auth/callback?flow=recovery", getRequestOrigin(request)).toString(),
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ sent: true });
