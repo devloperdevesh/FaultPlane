@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/devloperdevesh/FaultPlane/internal/api"
@@ -28,6 +29,13 @@ func TelemetryMiddleware(
 
 		start := time.Now()
 
+		if r.URL.Path != "/api/demo/telemetry" {
+			collector.RecordSessionActivity(r.Header.Get("X-FaultPlane-Session-ID"))
+		}
+		if !isTelemetryRead(r.URL.Path) && r.Header.Get("X-FaultPlane-Session-ID") == "" {
+			collector.BeginRequestSession()
+			defer collector.EndRequestSession()
+		}
 		collector.RecordRequest()
 
 		if store != nil {
@@ -56,5 +64,24 @@ func TelemetryMiddleware(
 				},
 			})
 		}
+
 	})
+}
+
+func isTelemetryRead(path string) bool {
+	switch {
+	case path == "/health",
+		path == "/metrics",
+		path == "/api/metrics",
+		path == "/api/logs",
+		path == "/api/telemetry",
+		path == "/api/network/events",
+		path == "/api/v1/metrics/prometheus",
+		path == "/api/hardware/status",
+		path == "/api/demo/telemetry",
+		strings.HasPrefix(path, "/api/workers"):
+		return true
+	default:
+		return false
+	}
 }

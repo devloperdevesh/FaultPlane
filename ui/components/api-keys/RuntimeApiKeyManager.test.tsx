@@ -94,4 +94,19 @@ describe("runtime API key manager", () => {
     expect(container.textContent).toContain("Revoked");
     expect(container.querySelector('[aria-label="Revoke Production runtime key"]')).toBeNull();
   });
+
+  it("keeps local fallback details out of the dashboard quickstart", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      Response.json({ keys: [], fallback: true }),
+    ));
+
+    await act(async () => {
+      root.render(<RuntimeApiKeyManager userId="user-123" />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).not.toContain("Local fallback");
+    expect(container.textContent).not.toContain("Supabase table");
+  });
 });

@@ -31,6 +31,13 @@ type TelemetryStore struct {
 	events []TelemetryEvent
 }
 
+func firstTelemetryStore(stores []*TelemetryStore) *TelemetryStore {
+	if len(stores) == 0 {
+		return nil
+	}
+	return stores[0]
+}
+
 func NewTelemetryStore() *TelemetryStore {
 	return &TelemetryStore{
 		events: make([]TelemetryEvent, 0),

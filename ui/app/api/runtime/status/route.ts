@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const DAEMON_ORIGIN = "http://127.0.0.1:8080";
 const HEALTH_TIMEOUT_MS = 1500;
+const OPTIONAL_TIMEOUT_MS = 500;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -36,7 +37,18 @@ function parseMetrics(
   const requests = numberOrNull(value.requests);
   const workers = numberOrNull(value.workers);
   const recoveries = numberOrNull(value.recoveries);
-  const checkpoints = numberOrNull(value.checkpoints_total) ?? numberOrNull(value.checkpoints);
+  const checkpoints = numberOrNull(value.checkpoints_total)
+    ?? numberOrNull(value.checkpoints)
+    ?? optionalNumber(health, "checkpoints_total");
+  const activeSessions = optionalNumber(value, "active_sessions")
+    ?? optionalNumber(health, "active_sessions");
+  const failovers = optionalNumber(value, "failovers_total")
+    ?? optionalNumber(health, "failovers_total")
+    ?? recoveries
+    ?? 0;
+  const lastFailoverMs = optionalNumber(value, "last_failover_ms")
+    ?? optionalNumber(value, "failover_ms")
+    ?? optionalNumber(health, "last_failover_ms");
   const latency = numberOrNull(value.latency);
   const cpu = numberOrNull(value.cpu);
   const memory = numberOrNull(value.memory);
@@ -55,9 +67,11 @@ function parseMetrics(
     status: health.status,
     service: health.service,
     uptime_seconds: optionalNumber(health, "uptime_seconds"),
-    active_sessions: optionalNumber(value, "active_sessions"),
+    active_sessions: activeSessions,
     checkpoints_total: checkpoints,
-    failover_ms: optionalNumber(value, "failover_ms"),
+    failovers_total: failovers,
+    last_failover_ms: lastFailoverMs,
+    failover_ms: lastFailoverMs,
     tokens_preserved: optionalNumber(value, "tokens_preserved"),
     worker_status: typeof value.worker_status === "string" ? value.worker_status : null,
     requests,
@@ -184,23 +198,25 @@ export async function GET(request: Request) {
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  const coreController = new AbortController();
+  const optionalController = new AbortController();
+  const coreTimeout = setTimeout(() => coreController.abort(), HEALTH_TIMEOUT_MS);
+  const optionalTimeout = setTimeout(() => optionalController.abort(), OPTIONAL_TIMEOUT_MS);
   try {
     const [healthResponse, metricsResponse, eventsPayload, workersPayload, hardwarePayload] = await Promise.all([
       fetch(`${DAEMON_ORIGIN}/health`, {
         cache: "no-store",
         redirect: "error",
-        signal: controller.signal,
+        signal: coreController.signal,
       }),
       fetch(`${DAEMON_ORIGIN}/metrics`, {
         cache: "no-store",
         redirect: "error",
-        signal: controller.signal,
+        signal: coreController.signal,
       }),
-      fetchOptionalJson("/api/logs", controller.signal),
-      fetchOptionalJson("/api/workers", controller.signal),
-      fetchOptionalJson("/api/hardware/status", controller.signal),
+      fetchOptionalJson("/api/logs", optionalController.signal),
+      fetchOptionalJson("/api/workers", optionalController.signal),
+      fetchOptionalJson("/api/hardware/status", optionalController.signal),
     ]);
 
     if (!healthResponse.ok || !metricsResponse.ok) return offlineResponse();
@@ -220,9 +236,10 @@ export async function GET(request: Request) {
       ...(hardware ? { hardware } : {}),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    controller.abort();
+    coreController.abort();
     return offlineResponse();
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(coreTimeout);
+    clearTimeout(optionalTimeout);
   }
 }

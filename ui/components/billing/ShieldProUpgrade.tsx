@@ -67,7 +67,7 @@ export default function ShieldProUpgrade() {
           <Link className="fp-upgrade-cta" href={`/checkout?plan=shield-pro&nodes=${nodes}`}>
             Request Shield™ Pro access <ArrowUpRight size={16} />
           </Link>
-          <small className="fp-billing-preview-note">Request review only. No payment is processed or production licence issued in this preview.</small>
+          <small className="fp-billing-preview-note">GPU plans from $328/mo · 1–50 node configurations · Team-reviewed requests</small>
         </section>
       </div>
     </main>

@@ -125,18 +125,6 @@ export default function Sidebar() {
           </>
         )}
       </div>
-      <div className="fp-sidebar-bottom">
-        <div className="fp-user-avatar">{profileName.slice(0, 1).toUpperCase()}</div>
-        {!collapsed && (
-          <div className="fp-user-info">
-            <strong>{profileName}</strong>
-            <small title={profileError || undefined}>
-              {profileError ? "Profile unavailable" : profileEmail || "Loading profile…"}
-            </small>
-          </div>
-        )}
-        <button aria-label="Open account" onClick={() => window.location.assign("/account")}><ChevronDown size={15} /></button>
-      </div>
     </aside>
   );
 }

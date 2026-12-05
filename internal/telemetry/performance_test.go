@@ -80,6 +80,39 @@ func TestPerformanceMetricsAverageLatencyEmpty(t *testing.T) {
 	}
 }
 
+func TestSessionActivityExpiresAfterIdleTimeout(t *testing.T) {
+	registry := NewRegistry()
+	registry.TouchSession("agent-a")
+	registry.TouchSession("agent-b")
+
+	if got := registry.Snapshot().ActiveSessions; got != 2 {
+		t.Fatalf("active sessions = %d, want 2", got)
+	}
+
+	registry.mu.Lock()
+	registry.sessions["agent-a"] = time.Now().Add(-sessionIdleTimeout - time.Second)
+	registry.mu.Unlock()
+
+	if got := registry.Snapshot().ActiveSessions; got != 1 {
+		t.Fatalf("active sessions after expiry = %d, want 1", got)
+	}
+}
+
+func TestCollectorRecordsFailoverCountAndLatency(t *testing.T) {
+	registry := NewRegistry()
+	collector := NewCollector(registry)
+
+	collector.RecordRecovery(12500 * time.Microsecond)
+	metrics := registry.Snapshot()
+
+	if metrics.Recoveries != 1 || metrics.FailoversTotal != 1 {
+		t.Fatalf("recovery/failover totals = %d/%d, want 1/1", metrics.Recoveries, metrics.FailoversTotal)
+	}
+	if metrics.LastFailoverMs == nil || *metrics.LastFailoverMs != 12.5 {
+		t.Fatalf("last failover latency = %v, want 12.5ms", metrics.LastFailoverMs)
+	}
+}
+
 func TestPerformanceMetricsTimestamp(t *testing.T) {
 	before := time.Now()
 

@@ -88,6 +88,7 @@ func NewRouterWithEngineAndVerifier(
 
 	r.registerRoutes(
 		registry,
+		collector,
 		workerStore,
 		telemetryStore,
 		kernelMonitor,
@@ -107,6 +108,7 @@ func NewRouterWithEngineAndVerifier(
 
 func (r *Router) registerRoutes(
 	registry *telemetry.Registry,
+	collector *telemetry.Collector,
 	workerStore *api.WorkerStore,
 	telemetryStore *api.TelemetryStore,
 	kernelMonitor *kernel.Monitor,
@@ -118,7 +120,12 @@ func (r *Router) registerRoutes(
 ) {
 	r.mux.HandleFunc(
 		"/health",
-		healthHandler,
+		healthHandler(registry),
+	)
+
+	r.mux.Handle(
+		"/api/demo/telemetry",
+		api.DemoTelemetryHandler(collector, telemetryStore),
 	)
 
 	r.mux.HandleFunc(
@@ -128,10 +135,9 @@ func (r *Router) registerRoutes(
 		},
 	)
 
-	r.mux.Handle(
-		"/api/metrics",
-		api.MetricsHandler(registry),
-	)
+	metricsHandler := api.MetricsHandler(registry)
+	r.mux.Handle("/api/metrics", metricsHandler)
+	r.mux.Handle("/metrics", metricsHandler)
 
 	r.mux.Handle(
 		"/api/memory/matrix",
@@ -219,12 +225,12 @@ func (r *Router) registerRoutes(
 
 		r.mux.Handle(
 			"/api/checkpoint",
-			auth.RequireSupabaseUser(verifier, api.CheckpointHandler(controller)),
+			auth.RequireSupabaseUser(verifier, api.CheckpointHandler(controller, telemetryStore)),
 		)
 
 		r.mux.Handle(
 			"/api/recover",
-			auth.RequireSupabaseUser(verifier, http.HandlerFunc(api.RecoverHandler(controller))),
+			auth.RequireSupabaseUser(verifier, http.HandlerFunc(api.RecoverHandler(controller, telemetryStore))),
 		)
 	}
 }

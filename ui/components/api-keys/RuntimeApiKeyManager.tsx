@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { announceLiveActivity } from "@/components/LiveActivityIsland";
 
 type RuntimeApiKey = {
@@ -71,7 +71,6 @@ export default function RuntimeApiKeyManager({
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-  const [localFallback, setLocalFallback] = useState(false);
   const [error, setError] = useState("");
   const [revokingKeyId, setRevokingKeyId] = useState("");
 
@@ -99,12 +98,10 @@ export default function RuntimeApiKeyManager({
         const nextKeys = [record, ...localKeys];
         saveLocalKeys(userId, nextKeys);
         setKeys(nextKeys);
-        setLocalFallback(true);
       } else {
         setKeys((current) => [result.keyRecord!, ...current.filter((key) => key.id !== result.keyRecord!.id)]);
-        setLocalFallback(false);
       }
-      announceLiveActivity("Runtime API key created. Copy the full key now; it is shown once.");
+      announceLiveActivity("✓ Runtime Key Created");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not create a runtime API key.");
     } finally {
@@ -126,12 +123,10 @@ export default function RuntimeApiKeyManager({
         const localKeys = readLocalKeys(userId);
         if (result.fallback) {
           setKeys(localKeys);
-          setLocalFallback(true);
         } else {
           const remoteKeys = result.keys ?? [];
           const remoteIds = new Set(remoteKeys.map((key) => key.id));
           setKeys([...remoteKeys, ...localKeys.filter((key) => !remoteIds.has(key.id))]);
-          setLocalFallback(localKeys.length > 0);
         }
       } catch (caught) {
         if (!controller.signal.aborted) {
@@ -176,7 +171,7 @@ export default function RuntimeApiKeyManager({
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable in this browser.");
       await navigator.clipboard.writeText(newKey);
       setIsCopied(true);
-      announceLiveActivity("✓ API Key Copied to Clipboard");
+      announceLiveActivity("✓ Key Copied");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not copy the API key.");
     }
@@ -202,10 +197,9 @@ export default function RuntimeApiKeyManager({
         : savedKey);
       if (result.fallback) {
         saveLocalKeys(userId, nextKeys.map((savedKey) => ({ ...savedKey, localOnly: true })));
-        setLocalFallback(true);
       }
       setKeys(nextKeys);
-      announceLiveActivity(`Runtime API key ${key.key_prefix} revoked`);
+      announceLiveActivity("✓ Runtime Key Revoked");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not revoke the runtime API key.");
     } finally {
@@ -236,9 +230,6 @@ export default function RuntimeApiKeyManager({
           </button>
           <small>Full key is shown once. Store it securely before leaving this page.</small>
         </div>
-      )}
-      {localFallback && (
-        <p className="fp-key-storage-note"><ShieldCheck size={13} /> Local fallback: metadata is saved in this browser until the Supabase table is available.</p>
       )}
       {error && <p className="fp-control-error" role="alert">{error}</p>}
 

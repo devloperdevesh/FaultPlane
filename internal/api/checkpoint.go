@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/devloperdevesh/FaultPlane/internal/control"
 	"github.com/devloperdevesh/FaultPlane/internal/domain"
@@ -35,6 +36,7 @@ func checkpointResponse(cp *domain.Checkpoint) CheckpointResponse {
 
 func CheckpointHandler(
 	controller *control.Controller,
+	stores ...*TelemetryStore,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -100,6 +102,19 @@ func CheckpointHandler(
 				http.StatusInternalServerError,
 			)
 			return
+		}
+
+		if store := firstTelemetryStore(stores); store != nil {
+			store.Add(TelemetryEvent{
+				Type:      "checkpoint_recorded",
+				Timestamp: checkpoint.CreatedAt,
+				Value:     float64(checkpoint.Step),
+				Metadata: map[string]string{
+					"workflow_id": req.WorkflowID,
+					"step":        strconv.FormatUint(checkpoint.Step, 10),
+					"source":      "control_plane",
+				},
+			})
 		}
 
 		writeJSON(

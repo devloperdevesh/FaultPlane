@@ -39,6 +39,7 @@ describe("dashboard landing page", () => {
       id: "local-dev-user",
       email: "local@faultplane.dev",
       name: "Devesh Chauhan",
+      workspaceName: "FaultPlane workspace",
     });
   });
 
@@ -58,7 +59,7 @@ describe("dashboard landing page", () => {
         user: {
           id: "user-123",
           email: "engineer@example.com",
-          user_metadata: { full_name: "Example Engineer" },
+          user_metadata: { full_name: "Example Engineer", company_name: "FaultPlane Studio" },
         },
       },
       error: null,
@@ -71,6 +72,7 @@ describe("dashboard landing page", () => {
       id: "user-123",
       email: "engineer@example.com",
       name: "Example Engineer",
+      workspaceName: "FaultPlane Studio",
     });
   });
 
