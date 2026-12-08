@@ -44,6 +44,10 @@ func WorkflowHandler(
 			)
 			return
 		}
+		ownerID, ok := authenticatedUserID(w, r)
+		if !ok {
+			return
+		}
 
 		var req workflowCreateRequest
 
@@ -69,15 +73,19 @@ func WorkflowHandler(
 			req.Name = req.ID
 		}
 
-		workflow, err := controller.Start(
+		workflow, err := controller.StartForOwner(
+			ownerID,
 			req.ID,
 			req.Name,
 		)
 		if err != nil {
 			status := http.StatusInternalServerError
 
-			if err == control.ErrWorkflowExists {
+			switch err {
+			case control.ErrWorkflowExists:
 				status = http.StatusConflict
+			case control.ErrWorkflowNotFound:
+				status = http.StatusNotFound
 			}
 
 			http.Error(

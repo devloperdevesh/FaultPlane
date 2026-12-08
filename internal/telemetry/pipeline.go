@@ -111,6 +111,7 @@ func (p *Pipeline) process(event Event) {
 
 	case "recovery":
 		p.registry.RecordRecovery()
+		p.registry.RecordFailover(time.Duration(event.Value * float64(time.Millisecond)))
 
 	case "latency":
 		if event.Value >= 0 {

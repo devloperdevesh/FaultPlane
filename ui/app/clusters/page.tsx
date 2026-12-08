@@ -1,2 +1,5 @@
-import AdminConsolePage from "@/components/admin/AdminConsolePage";
-export default function Page() { return <AdminConsolePage eyebrow={'Infrastructure'} title={'Clusters'} description={'Register clusters, inspect agent connectivity and manage runtime onboarding.'} kind={'clusters'} />; }
+import ClustersWorkspace from "@/components/runtime/ClustersWorkspace";
+
+export default function ClustersPage() {
+  return <ClustersWorkspace />;
+}

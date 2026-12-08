@@ -2,7 +2,9 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/devloperdevesh/FaultPlane/internal/control"
 	"github.com/devloperdevesh/FaultPlane/internal/domain"
@@ -34,6 +36,7 @@ func checkpointResponse(cp *domain.Checkpoint) CheckpointResponse {
 
 func CheckpointHandler(
 	controller *control.Controller,
+	stores ...*TelemetryStore,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -42,6 +45,10 @@ func CheckpointHandler(
 				"method not allowed",
 				http.StatusMethodNotAllowed,
 			)
+			return
+		}
+		ownerID, ok := authenticatedUserID(w, r)
+		if !ok {
 			return
 		}
 
@@ -65,11 +72,16 @@ func CheckpointHandler(
 			return
 		}
 
-		if err := controller.CreateCheckpoint(
+		if err := controller.CreateCheckpointForOwner(
+			ownerID,
 			req.WorkflowID,
 			req.Step,
 			req.Payload,
 		); err != nil {
+			if errors.Is(err, control.ErrWorkflowNotFound) {
+				http.Error(w, "workflow not found", http.StatusNotFound)
+				return
+			}
 			http.Error(
 				w,
 				err.Error(),
@@ -78,14 +90,31 @@ func CheckpointHandler(
 			return
 		}
 
-		checkpoint, err := controller.RestoreCheckpoint(req.WorkflowID)
+		checkpoint, err := controller.RestoreCheckpointForOwner(ownerID, req.WorkflowID)
 		if err != nil {
+			if errors.Is(err, control.ErrWorkflowNotFound) || errors.Is(err, control.ErrCheckpointNotFound) {
+				http.Error(w, "workflow not found", http.StatusNotFound)
+				return
+			}
 			http.Error(
 				w,
 				err.Error(),
 				http.StatusInternalServerError,
 			)
 			return
+		}
+
+		if store := firstTelemetryStore(stores); store != nil {
+			store.Add(TelemetryEvent{
+				Type:      "checkpoint_recorded",
+				Timestamp: checkpoint.CreatedAt,
+				Value:     float64(checkpoint.Step),
+				Metadata: map[string]string{
+					"workflow_id": req.WorkflowID,
+					"step":        strconv.FormatUint(checkpoint.Step, 10),
+					"source":      "control_plane",
+				},
+			})
 		}
 
 		writeJSON(

@@ -35,4 +35,3 @@ export default function DashboardOverview(){
  <div className="fp-demo-disclaimer">{mode==="demo"?"Demo preview · Sample values are illustrative and are not connected to a live cluster.":"Live runtime mode · Metrics are fetched from the configured FaultPlane API. Missing metrics are not substituted with sample values."}</div>
  </section>;
 }
-function CloudIcon(){return <Network size={22}/>};function BotIcon(){return <Cpu size={22}/>}

@@ -11,12 +11,19 @@ type RuntimeCPUSampler interface {
 }
 
 type Registry struct {
-	mu      sync.RWMutex
-	metrics RuntimeMetrics
-	cpu     RuntimeCPUSampler
+	mu               sync.RWMutex
+	metrics          RuntimeMetrics
+	cpu              RuntimeCPUSampler
+	sessions         map[string]time.Time
+	inFlightRequests uint64
 
 	kernel KernelMetrics
 }
+
+const (
+	sessionIdleTimeout = 30 * time.Second
+	maxTrackedSessions = 10_000
+)
 
 type KernelMetrics struct {
 	Transitions       uint64    `json:"transitions"`
@@ -42,6 +49,7 @@ func NewRegistry() *Registry {
 		metrics: RuntimeMetrics{
 			UpdatedAt: time.Now(),
 		},
+		sessions: make(map[string]time.Time),
 	}
 }
 
@@ -78,12 +86,81 @@ func (r *Registry) RecordRecovery() {
 	r.kernel.Recoveries++
 }
 
+// RecordFailover stores the last observed failover duration and increments its total.
+func (r *Registry) RecordFailover(duration time.Duration) {
+	if duration < 0 {
+		duration = 0
+	}
+
+	latencyMs := float64(duration.Microseconds()) / 1000
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.metrics.FailoversTotal++
+	r.metrics.LastFailoverMs = &latencyMs
+	r.metrics.UpdatedAt = time.Now()
+}
+
 func (r *Registry) RecordCheckpoint() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	r.metrics.Checkpoints++
+	r.metrics.CheckpointsTotal++
 	r.metrics.UpdatedAt = time.Now()
+}
+
+// TouchSession tracks a caller-provided session ID until its idle timeout expires.
+func (r *Registry) TouchSession(sessionID string) {
+	if sessionID == "" || len(sessionID) > 128 {
+		return
+	}
+
+	now := time.Now()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.expireSessionsLocked(now)
+	if _, tracked := r.sessions[sessionID]; !tracked && len(r.sessions) >= maxTrackedSessions {
+		return
+	}
+	r.sessions[sessionID] = now
+	r.updateActiveSessionsLocked()
+	r.metrics.UpdatedAt = now
+}
+
+func (r *Registry) BeginRequestSession() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.inFlightRequests++
+	r.updateActiveSessionsLocked()
+	r.metrics.UpdatedAt = time.Now()
+}
+
+func (r *Registry) EndRequestSession() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.inFlightRequests > 0 {
+		r.inFlightRequests--
+	}
+	r.updateActiveSessionsLocked()
+	r.metrics.UpdatedAt = time.Now()
+}
+
+func (r *Registry) updateActiveSessionsLocked() {
+	r.metrics.ActiveSessions = uint64(len(r.sessions)) + r.inFlightRequests
+}
+
+func (r *Registry) expireSessionsLocked(now time.Time) {
+	expiredBefore := now.Add(-sessionIdleTimeout)
+	for id, lastSeen := range r.sessions {
+		if !lastSeen.After(expiredBefore) {
+			delete(r.sessions, id)
+		}
+	}
+	r.updateActiveSessionsLocked()
 }
 
 func (r *Registry) RecordLatency(durationMs uint64) {
@@ -215,8 +292,9 @@ func (r *Registry) RefreshRuntimeMetrics() {
 func (r *Registry) Snapshot() RuntimeMetrics {
 	r.RefreshRuntimeMetrics()
 
-	r.mu.RLock()
-	defer r.mu.RUnlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
+	r.expireSessionsLocked(time.Now())
 	return r.metrics
 }

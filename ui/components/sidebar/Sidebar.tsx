@@ -1,14 +1,130 @@
 "use client";
+
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { Activity, Bell, Blocks, BookOpen, Boxes, ChevronDown, ChevronLeft, CircleDollarSign, Clock3, Command, Database, FlaskConical, GitBranch, Gauge, KeyRound, LayoutDashboard, Network, Radio, ScrollText, Server, Settings, ShieldCheck, Sparkles, Users, Workflow, Wrench } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  CircleDollarSign,
+  Database,
+  KeyRound,
+  LayoutDashboard,
+  Boxes,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import Link from "next/link";
+import FaultPlaneMark from "../brand/FaultPlaneMark";
+
 const groups = [
- {title:"WORKSPACE",items:[["Dashboard","/dashboard",LayoutDashboard],["Clusters","/clusters",Boxes],["Workers","/workers",Server],["Workloads","/workflows",Workflow],["Infrastructure topology","/dashboard/topology",Network]]},
- {title:"RESILIENCE",items:[["Recovery","/recovery",ShieldCheck],["Recovery rules","/recovery-rules",GitBranch],["Checkpoints","/checkpoints",Database],["Incidents","/incidents",Bell]]},
- {title:"OBSERVABILITY",items:[["Telemetry","/telemetry",Radio],["Metrics","/metrics",Gauge],["Audit log","/audit",ScrollText]]},
- {title:"ADVANCED · PRO",items:[["FaultPlane Pro","/pro",Sparkles],["Failure Lab","/failure-lab",FlaskConical],["Time Travel","/experimental/time-travel",Clock3],["WASM Sandbox","/experimental/wasm",Blocks],["Speculative Paths","/experimental/speculative",Sparkles],["FinOps","/experimental/finops",CircleDollarSign]]},
- {title:"ADMINISTRATION",items:[["Team & members","/team",Users],["API keys","/api-keys",KeyRound],["Integrations","/integrations",Wrench],["Billing & plan","/billing",CircleDollarSign],["Settings","/settings",Settings],["Installer","/installer",BookOpen]]}
+  {
+    title: "RUNTIME",
+    items: [
+      ["Dashboard", "/dashboard", LayoutDashboard],
+      ["Clusters & Workers", "/clusters", Boxes],
+      ["Checkpoints & Events", "/checkpoints", Database],
+    ],
+  },
+  {
+    title: "PLATFORM",
+    items: [
+      ["API Keys", "/api-keys", KeyRound],
+      ["Shield™ Pro", "/pro", ShieldCheck],
+      ["Billing & Plan", "/billing", CircleDollarSign],
+      ["Settings", "/settings", Settings],
+    ],
+  },
 ] as const;
-export default function Sidebar(){const path=usePathname();const [collapsed,setCollapsed]=useState(false);const [open,setOpen]=useState(true);return <aside className={`fp-sidebar ${collapsed?"is-collapsed":""}`}><div className="fp-brand"><img className="fp-brand-image" src="https://faultplane-website.vercel.app/_next/image?url=%2Flogo%2Flogo.png&w=96&q=75" alt="FaultPlane logo" width="34" height="34"/>{!collapsed&&<div><strong>FaultPlane</strong><small>AI Runtime Control Plane</small></div>}<button className="fp-collapse" onClick={()=>setCollapsed(v=>!v)} aria-label="Collapse sidebar"><ChevronLeft size={16}/></button></div><div className="fp-workspace-switch"><div className="fp-workspace-logo">F</div>{!collapsed&&<><div><strong>FaultPlane workspace</strong><small>Free · Core</small></div><ChevronDown size={14}/></>}</div><nav className="fp-side-nav">{groups.map(group=><div className="fp-nav-group" key={group.title}>{!collapsed&&<div className="fp-nav-label">{group.title}</div>}{group.items.map(([label,href,Icon])=><Link key={href} href={href} title={collapsed?label:undefined} className={`fp-nav-item ${path===href?"active":""}`}><Icon size={17}/>{!collapsed&&<><span>{label}</span>{group.title.includes("PRO")&&<em>PRO</em>}</>}</Link>)}</div>)}</nav>{!collapsed&&<div className="fp-pro-card"><div className="fp-pro-top"><Sparkles size={16}/><strong>Unlock FaultPlane Pro</strong></div><p>Advanced recovery intelligence, replay and enterprise controls.</p><Link href="/pro">Explore Pro <span>↗</span></Link></div>}<div className="fp-sidebar-bottom"><div className="fp-user-avatar">D</div>{!collapsed&&<div className="fp-user-info"><strong>Devesh Chauhan</strong><small>Workspace owner</small></div>}{!collapsed&&<button onClick={()=>setOpen(v=>!v)} aria-label="Toggle account info"><ChevronDown size={15}/></button>}</div></aside>}
+
+export default function Sidebar() {
+  const path = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [profileName, setProfileName] = useState("Workspace owner");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [profileError, setProfileError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/auth/session", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as { user?: { name?: string; email?: string }; error?: string };
+        if (!active) return;
+        if (!response.ok || !result.user) {
+          setProfileError(result.error || "Unable to load your profile.");
+          return;
+        }
+        setProfileName(result.user.name || result.user.email?.split("@")[0] || "Engineer");
+        setProfileEmail(result.user.email || "");
+      })
+      .catch((error: unknown) => {
+        if (active) setProfileError(error instanceof Error ? error.message : "Unable to load your profile.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <aside className={`fp-sidebar ${collapsed ? "is-collapsed" : ""}`}>
+      <div className="fp-brand">
+        <FaultPlaneMark className="fp-brand-mark" />
+        {!collapsed && <div><strong>FaultPlane</strong><small>AI Runtime Control Plane</small></div>}
+        <button className="fp-collapse" onClick={() => setCollapsed((value) => !value)} aria-label="Collapse sidebar">
+          <ChevronLeft size={16} />
+        </button>
+      </div>
+      <div className="fp-workspace-switch">
+        <div className="fp-workspace-logo">{profileName.slice(0, 1).toUpperCase()}</div>
+        {!collapsed && (
+          <>
+            <div>
+              <strong>FaultPlane workspace</strong>
+              <small title={profileError || undefined}>
+                {profileError ? "Profile unavailable" : profileEmail || "Loading profile…"}
+              </small>
+            </div>
+            <ChevronDown size={14} />
+          </>
+        )}
+      </div>
+      <nav className="fp-side-nav" aria-label="Main navigation">
+        {groups.map((group) => (
+          <div className="fp-nav-group" key={group.title}>
+            {!collapsed && <div className="fp-nav-label">{group.title}</div>}
+            {group.items.map(([label, href, Icon]) => {
+              const active = path === href || (href !== "/dashboard" && path.startsWith(`${href}/`));
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  title={collapsed ? label : undefined}
+                  className={`fp-nav-item ${active ? "active" : ""}`}
+                >
+                  <Icon size={17} />
+                  {!collapsed && (
+                    <>
+                      <span>{label}</span>
+                      {href === "/pro" && <em>PRO</em>}
+                    </>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      <div className={`fp-pro-card${collapsed ? " is-compact" : ""}`}>
+        {collapsed ? (
+          <Link className="fp-pro-card-compact-link" href="/pro" title="Upgrade to Shield Pro" aria-label="Upgrade to Shield Pro">
+            <Sparkles size={17} />
+          </Link>
+        ) : (
+          <>
+            <div className="fp-pro-plan-line"><Sparkles size={15} /><strong>Free Plan</strong><span>1/1 Node Used</span></div>
+            <div className="fp-pro-plan-progress" role="progressbar" aria-label="Free plan node usage" aria-valuemin={0} aria-valuemax={1} aria-valuenow={1}><i /></div>
+            <Link className="fp-pro-upgrade-link" href="/pro">Upgrade to Shield™ Pro <span>→</span></Link>
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

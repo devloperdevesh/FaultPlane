@@ -40,12 +40,35 @@ func (c *Collector) RecordCheckpoint() {
 	c.registry.RecordCheckpoint()
 }
 
+// RecordSessionActivity refreshes the idle timeout for a client session.
+func (c *Collector) RecordSessionActivity(sessionID string) {
+	if c == nil || c.registry == nil {
+		return
+	}
+	c.registry.TouchSession(sessionID)
+}
+
+func (c *Collector) BeginRequestSession() {
+	if c == nil || c.registry == nil {
+		return
+	}
+	c.registry.BeginRequestSession()
+}
+
+func (c *Collector) EndRequestSession() {
+	if c == nil || c.registry == nil {
+		return
+	}
+	c.registry.EndRequestSession()
+}
+
 // RecordRecovery records recovery event.
 func (c *Collector) RecordRecovery(
 	duration time.Duration,
 ) {
 
 	c.registry.RecordRecovery()
+	c.registry.RecordFailover(duration)
 
 	c.registry.RecordLatency(
 		uint64(duration.Milliseconds()),
