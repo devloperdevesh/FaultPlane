@@ -150,6 +150,16 @@ func (r *Router) registerRoutes(
 	)
 
 	r.mux.Handle(
+		"/api/chaos/inject",
+		api.ChaosInjectHandler(nil),
+	)
+
+	r.mux.Handle(
+		"/api/chaos/history",
+		api.ChaosHistoryHandler(nil),
+	)
+
+	r.mux.Handle(
 		"/api/smart/anomaly",
 		api.NewSmartAnomalyHandler(smartRuntime),
 	)

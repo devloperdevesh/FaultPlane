@@ -1,2 +1,9 @@
-import AdminConsolePage from "@/components/admin/AdminConsolePage";
-export default function Page() { return <AdminConsolePage eyebrow={'FaultPlane Pro'} title={'Failure Lab'} description={'Design controlled failure experiments. Execution remains disabled until runtime connectivity and safety guardrails are configured.'} kind={'lab'} />; }
+import ChaosPlayground from "@/components/chaos/ChaosPlayground";
+
+export default function FailureLabPage() {
+  return (
+    <div className="p-6">
+      <ChaosPlayground />
+    </div>
+  );
+}
