@@ -43,12 +43,13 @@ function parseMetrics(
   const activeSessions = optionalNumber(value, "active_sessions")
     ?? optionalNumber(health, "active_sessions");
   const failovers = optionalNumber(value, "failovers_total")
-    ?? optionalNumber(health, "failovers_total")
-    ?? recoveries
-    ?? 0;
+    ?? optionalNumber(health, "failovers_total");
+  const tokensPreserved = optionalNumber(value, "tokens_preserved");
   const lastFailoverMs = optionalNumber(value, "last_failover_ms")
     ?? optionalNumber(value, "failover_ms")
     ?? optionalNumber(health, "last_failover_ms");
+  const streamByteOffset = optionalNumber(value, "stream_byte_offset")
+    ?? optionalNumber(health, "stream_byte_offset");
   const latency = numberOrNull(value.latency);
   const cpu = numberOrNull(value.cpu);
   const memory = numberOrNull(value.memory);
@@ -57,6 +58,7 @@ function parseMetrics(
     || workers === null
     || recoveries === null
     || checkpoints === null
+    || failovers === null
     || latency === null
     || cpu === null
     || memory === null
@@ -72,7 +74,8 @@ function parseMetrics(
     failovers_total: failovers,
     last_failover_ms: lastFailoverMs,
     failover_ms: lastFailoverMs,
-    tokens_preserved: optionalNumber(value, "tokens_preserved"),
+    stream_byte_offset: streamByteOffset,
+    tokens_preserved: tokensPreserved,
     worker_status: typeof value.worker_status === "string" ? value.worker_status : null,
     requests,
     workers,
@@ -119,7 +122,11 @@ function parseHardware(value: unknown): DaemonHardware | null {
 
 function parseEvents(value: unknown): RuntimeEvent[] | null {
   if (!isRecord(value)) return null;
-  const entries = Array.isArray(value.logs) ? value.logs : value.events;
+  const entries = Array.isArray(value.recent_events)
+    ? value.recent_events
+    : Array.isArray(value.logs)
+      ? value.logs
+      : value.events;
   if (!Array.isArray(entries)) return null;
 
   const events: RuntimeEvent[] = [];
@@ -185,9 +192,9 @@ async function fetchOptionalJson(path: string, signal: AbortSignal): Promise<unk
   }
 }
 
-function offlineResponse() {
+function offlineResponse(error: string) {
   return NextResponse.json(
-    { connected: false, metrics: null },
+    { connected: false, metrics: null, error },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -219,25 +226,46 @@ export async function GET(request: Request) {
       fetchOptionalJson("/api/hardware/status", optionalController.signal),
     ]);
 
-    if (!healthResponse.ok || !metricsResponse.ok) return offlineResponse();
+    if (!healthResponse.ok || !metricsResponse.ok) {
+      return offlineResponse("The local Go daemon health or metrics endpoint is unavailable.");
+    }
     const [healthPayload, metricsPayload]: [unknown, unknown] = await Promise.all([
       healthResponse.json(),
       metricsResponse.json(),
     ]);
     const metrics = parseMetrics(healthPayload, metricsPayload);
-    if (!metrics) return offlineResponse();
+    if (!metrics) {
+      return offlineResponse("The local Go daemon returned incomplete or invalid telemetry.");
+    }
 
     const hardware = parseHardware(hardwarePayload);
+    const daemonEvents = parseEvents(metricsPayload);
+    const loggedEvents = parseEvents(eventsPayload);
+    const loggedRuntimeEvents = loggedEvents?.filter((event) =>
+      event.type === "checkpoint_recorded"
+      || event.type === "recovery_completed"
+      || event.type === "failover_simulation_completed"
+      || event.type === "worker_failed"
+      || event.type === "worker_recovered",
+    );
+    const events = loggedRuntimeEvents && loggedRuntimeEvents.length > 0
+      ? loggedRuntimeEvents
+      : daemonEvents ?? loggedEvents;
     return NextResponse.json({
       connected: true,
       metrics,
-      events: parseEvents(eventsPayload),
+      events,
       workers: parseWorkers(workersPayload),
       ...(hardware ? { hardware } : {}),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
+    const timedOut = coreController.signal.aborted;
     coreController.abort();
-    return offlineResponse();
+    return offlineResponse(
+      timedOut
+        ? "The local Go daemon did not respond before the health check timed out."
+        : "Could not reach the local Go daemon.",
+    );
   } finally {
     clearTimeout(coreTimeout);
     clearTimeout(optionalTimeout);

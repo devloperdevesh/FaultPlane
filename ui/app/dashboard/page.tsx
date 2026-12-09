@@ -2,15 +2,17 @@ import PersonalizedControlPlane from "@/components/dashboard/PersonalizedControl
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { headers } from "next/headers";
-import { isLocalDevelopmentHost, LOCAL_DEVELOPMENT_USER_ID } from "@/lib/auth/localDevelopment";
+import {
+  isLocalDevelopmentHost,
+  LOCAL_DEVELOPMENT_USER,
+  LOCAL_DEVELOPMENT_USER_ID,
+} from "@/lib/auth/localDevelopment";
 import type { User } from "@supabase/supabase-js";
 
 function localDeveloperProfile() {
   return {
-    id: LOCAL_DEVELOPMENT_USER_ID,
-    email: "local@faultplane.dev",
-    name: "Devesh Chauhan",
-    workspaceName: "FaultPlane workspace",
+    ...LOCAL_DEVELOPMENT_USER,
+    workspaceName: "Local Development Workspace",
   };
 }
 
@@ -44,7 +46,7 @@ export default async function DashboardPage() {
   const workspaceName =
     typeof rawWorkspaceName === "string" && rawWorkspaceName.trim()
       ? rawWorkspaceName.trim()
-      : "FaultPlane workspace";
+      : `${userName}'s Workspace`;
 
   return (
     <PersonalizedControlPlane

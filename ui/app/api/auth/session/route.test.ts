@@ -29,7 +29,7 @@ describe("auth session profile route", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      user: { id: "local-dev-user", email: "local@faultplane.dev", name: "Devesh Chauhan" },
+      user: { id: "local-dev-user", email: "", name: "Local Developer" },
     });
   });
 

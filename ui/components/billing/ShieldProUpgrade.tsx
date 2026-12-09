@@ -1,73 +1,56 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
-
-const benefits = [
-  "eBPF/XDP Kernel Guard",
-  "Hard $/hr Runaway-Token Spend Caps",
-  "Multi-Node GPU Failover",
-  "Priority Support",
-];
+import { ArrowLeft, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import ShieldProEarlyAccessButton from "./ShieldProEarlyAccessButton";
 
 export default function ShieldProUpgrade() {
-  const [nodes, setNodes] = useState(1);
-  const monthlyPrice = 299 + nodes * 29;
-
   return (
     <main className="fp-page fp-billing-page">
       <Link href="/dashboard" className="fp-billing-back"><ArrowLeft size={14} /> Back to Control Plane</Link>
       <header className="fp-billing-heading">
         <span>BILLING &amp; PLAN</span>
-        <h1>Keep your runtime resilient as you grow.</h1>
-        <p>FaultPlane Core remains free and open source. Shield™ Pro adds production safeguards and multi-node recovery.</p>
+        <h1>Your FaultPlane plan, at a glance.</h1>
+        <p>Review what’s included today and the safeguards available in early access.</p>
       </header>
 
       <div className="fp-billing-plans">
         <section className="fp-billing-core">
-          <div className="fp-billing-plan-label"><ShieldCheck size={17} /> CURRENT PLAN</div>
-          <h2>Free Core</h2>
-          <p>Get started with a local daemon and one-node runtime.</p>
+          <div className="fp-billing-plan-heading">
+            <span className="fp-billing-plan-label"><ShieldCheck size={17} /> CURRENT PLAN</span>
+            <span className="fp-billing-current-badge">ACTIVE · FREE</span>
+          </div>
+          <h2>FaultPlane Free Core</h2>
+          <p>Ready to use now, with one node and no payment details required.</p>
+          <div className="fp-billing-core-facts" aria-label="Free Core plan details">
+            <article>
+              <span>Included capacity</span>
+              <strong>1/1 Node</strong>
+            </article>
+            <article>
+              <span>License</span>
+              <strong>Apache-2.0</strong>
+            </article>
+          </div>
           <ul>
-            <li><CheckCircle2 size={15} />Single-node runtime</li>
             <li><CheckCircle2 size={15} />Core checkpointing</li>
+            <li><CheckCircle2 size={15} />Runtime API keys</li>
             <li><CheckCircle2 size={15} />Community support</li>
           </ul>
-          <span className="fp-billing-current-badge">Active · $0</span>
         </section>
 
         <section className="fp-billing-pro">
           <div className="fp-billing-pro-heading">
-            <span className="fp-billing-plan-label"><Sparkles size={17} /> FAULTPLANE SHIELD™ PRO</span>
-            <span className="fp-pro-badge">PRO</span>
+            <span className="fp-billing-plan-label"><Sparkles size={17} /> DESIGN PARTNER PREVIEW</span>
+            <span className="fp-pro-badge">EARLY ACCESS</span>
           </div>
           <h2>FaultPlane Shield™ Pro</h2>
-          <p>Choose your initial GPU node count to estimate the monthly price.</p>
+          <p>Early Access / Design Partner Preview — free during YC Winter 2027 beta.</p>
           <ul className="fp-billing-benefits">
-            {benefits.map((benefit) => <li key={benefit}><CheckCircle2 size={15} />{benefit}</li>)}
+            <li><CheckCircle2 size={15} />eBPF/XDP kernel guard preview</li>
+            <li><CheckCircle2 size={15} />Spend-control preview</li>
+            <li><CheckCircle2 size={15} />Multi-node failover preview</li>
           </ul>
-          <div className="fp-billing-node-picker">
-            <label htmlFor="fp-billing-nodes">GPU nodes <output htmlFor="fp-billing-nodes">{nodes}</output></label>
-            <input
-              id="fp-billing-nodes"
-              type="range"
-              min="1"
-              max="50"
-              step="1"
-              value={nodes}
-              onChange={(event) => setNodes(Number(event.currentTarget.value))}
-            />
-            <div className="fp-billing-range-labels"><span>1 node</span><span>50 nodes</span></div>
-          </div>
-          <div className="fp-billing-price">
-            <strong>${monthlyPrice.toLocaleString("en-US")}<small>/mo</small></strong>
-            <span>$299/mo base + $29/node · {nodes} {nodes === 1 ? "node" : "nodes"}</span>
-          </div>
-          <Link className="fp-upgrade-cta" href={`/checkout?plan=shield-pro&nodes=${nodes}`}>
-            Request Shield™ Pro access <ArrowUpRight size={16} />
-          </Link>
-          <small className="fp-billing-preview-note">GPU plans from $328/mo · 1–50 node configurations · Team-reviewed requests</small>
+          <ShieldProEarlyAccessButton className="fp-upgrade-cta fp-early-access-button" />
+          <p className="fp-billing-no-checkout">No checkout or payment details are required.</p>
         </section>
       </div>
     </main>

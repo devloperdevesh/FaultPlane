@@ -1,7 +1,5 @@
 import RoutePage from "@/components/layout/RoutePage";
-import RuntimeShield from "@/components/status/RuntimeShield";
-import SystemResources from "@/components/status/SystemResources";
-import CapabilityMatrix from "@/components/status/CapabilityMatrix";
+import AccountSettings from "@/components/settings/AccountSettings";
 import PasswordUpdateForm from "@/components/settings/PasswordUpdateForm";
 
 export default function SettingsPage() {
@@ -9,13 +7,11 @@ export default function SettingsPage() {
     <RoutePage
       eyebrow="Control"
       title="Settings"
-      description="Tune runtime posture, feature coverage, and system guardrails from a single place."
+      description="Manage your account, appearance, and sign-in credentials."
     >
       <div className="space-y-6">
+        <AccountSettings />
         <PasswordUpdateForm />
-        <RuntimeShield />
-        <SystemResources />
-        <CapabilityMatrix />
       </div>
     </RoutePage>
   );

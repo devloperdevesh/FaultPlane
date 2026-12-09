@@ -6,6 +6,7 @@ const metrics = {
   requests: 23,
   workers: 1,
   recoveries: 2,
+  failovers_total: 4,
   checkpoints: 7,
   latency: 4.2,
   cpu: 4.5,
@@ -89,9 +90,10 @@ describe("local runtime status bridge", () => {
         uptime_seconds: 45,
         active_sessions: null,
         checkpoints_total: 7,
-        failovers_total: 2,
+        failovers_total: metrics.failovers_total,
         last_failover_ms: null,
         failover_ms: null,
+        stream_byte_offset: null,
         tokens_preserved: null,
         worker_status: null,
         requests: metrics.requests,
@@ -126,11 +128,34 @@ describe("local runtime status bridge", () => {
     expect(result.connected).toBe(true);
     expect(result.metrics.uptime_seconds).toBeNull();
     expect(result.metrics.active_sessions).toBeNull();
-    expect(result.metrics.failovers_total).toBe(metrics.recoveries);
+    expect(result.metrics.failovers_total).toBe(metrics.failovers_total);
     expect(result.metrics.last_failover_ms).toBeNull();
     expect(result.metrics.failover_ms).toBeNull();
+    expect(result.metrics.stream_byte_offset).toBeNull();
     expect(result.metrics.tokens_preserved).toBeNull();
     expect(result.metrics.checkpoints_total).toBe(metrics.checkpoints);
+  });
+
+  it("reports the daemon offline if it omits the failover counter", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ status: "healthy", service: "faultplane" }))
+      .mockResolvedValueOnce(Response.json(Object.fromEntries(
+        Object.entries(metrics).filter(([key]) => key !== "failovers_total"),
+      )))
+      .mockResolvedValueOnce(Response.json({ logs: [] }))
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json(null));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost:3000/api/runtime/status", {
+      headers: { host: "localhost:3000" },
+    }));
+
+    await expect(response.json()).resolves.toMatchObject({
+      connected: false,
+      metrics: null,
+      error: "The local Go daemon returned incomplete or invalid telemetry.",
+    });
   });
 
   it("maps live session, checkpoint, and failover fields from daemon metrics", async () => {
@@ -146,6 +171,7 @@ describe("local runtime status bridge", () => {
         checkpoints_total: 11,
         failovers_total: 4,
         last_failover_ms: 12.5,
+        stream_byte_offset: 4096,
       }))
       .mockResolvedValueOnce(Response.json({ logs: [] }))
       .mockResolvedValueOnce(Response.json([]))
@@ -164,6 +190,68 @@ describe("local runtime status bridge", () => {
       failovers_total: 4,
       last_failover_ms: 12.5,
       failover_ms: 12.5,
+      stream_byte_offset: 4096,
+    });
+  });
+
+  it("accepts the current Go daemon metrics and recovery-event payload", async () => {
+    const runtimeEvents = [
+      {
+        type: "checkpoint_recorded",
+        timestamp: "2026-12-07T17:32:07.000Z",
+        metadata: { workflow_id: "demo-agent", step: "2", source: "agent_sim" },
+      },
+      {
+        type: "recovery_completed",
+        timestamp: "2026-12-07T17:32:08.000Z",
+        value: 0.398,
+        metadata: { workflow_id: "demo-agent", source: "agent_sim" },
+      },
+    ];
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        status: "healthy",
+        service: "faultplane-gateway",
+        uptime_seconds: 45,
+      }))
+      .mockResolvedValueOnce(Response.json({
+        requests: 4,
+        workers: 1,
+        recoveries: 2,
+        checkpoints: 2,
+        active_sessions: 1,
+        checkpoints_total: 2,
+        failovers_total: 2,
+        last_failover_ms: 0.398,
+        stream_byte_offset: 4096,
+        tokens_preserved: 0,
+        recent_events: runtimeEvents,
+        latency: 1.2,
+        cpu: 0,
+        memory: 1,
+        updated_at: "2026-12-07T17:32:08.024Z",
+      }))
+      .mockResolvedValueOnce(Response.json({ logs: [] }))
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json(null));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await GET(new Request("http://localhost:3000/api/runtime/status", {
+      headers: { host: "localhost:3000" },
+    }));
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result).toMatchObject({
+      connected: true,
+      metrics: {
+        service: "faultplane-gateway",
+        checkpoints_total: 2,
+        failovers_total: 2,
+        last_failover_ms: 0.398,
+        stream_byte_offset: 4096,
+      },
+      events: runtimeEvents,
     });
   });
 
@@ -207,7 +295,11 @@ describe("local runtime status bridge", () => {
     }));
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ connected: false, metrics: null });
+    await expect(response.json()).resolves.toMatchObject({
+      connected: false,
+      metrics: null,
+      error: "Could not reach the local Go daemon.",
+    });
   });
 
   it("does not proxy runtime requests from non-local hosts", async () => {

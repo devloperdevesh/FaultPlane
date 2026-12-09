@@ -34,6 +34,7 @@ const LOCAL_DEVELOPMENT_PATHS = new Set([
   '/events',
   '/settings',
   '/api/runtime/status',
+  '/api/runtime/simulate',
   '/api/runtime-api-keys',
   '/api/resources',
   '/api/auth/session',

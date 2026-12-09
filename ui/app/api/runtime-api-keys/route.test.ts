@@ -101,7 +101,7 @@ describe("runtime API key persistence", () => {
     expect(result.keyRecord).not.toHaveProperty("key_hash");
   });
 
-  it("returns metadata for local fallback only when the table is missing", async () => {
+  it("fails closed when key storage is not provisioned", async () => {
     const query = createQuery();
     query.single.mockResolvedValue({ data: null, error: { code: "42P01", message: "table missing" } });
     mocks.from.mockReturnValue(query);
@@ -113,10 +113,10 @@ describe("runtime API key persistence", () => {
     }));
     const result = await response.json();
 
-    expect(response.status).toBe(201);
-    expect(result.fallback).toBe(true);
-    expect(result.keyRecord.user_id).toBe(user.id);
-    expect(result.keyRecord.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(response.status).toBe(503);
+    expect(result.error).toContain("runtime_api_keys database migration");
+    expect(result).not.toHaveProperty("key");
+    expect(result).not.toHaveProperty("keyRecord");
   });
 
   it("does not access Supabase when there is no authenticated user", async () => {
@@ -132,7 +132,7 @@ describe("runtime API key persistence", () => {
     expect(mocks.from).not.toHaveBeenCalled();
   });
 
-  it("uses browser-local metadata for unauthenticated localhost development", async () => {
+  it("creates a browser-persistable key for an unauthenticated local developer", async () => {
     vi.stubEnv("NODE_ENV", "development");
     mocks.requireApiUser.mockResolvedValue({
       authenticated: false,
@@ -148,9 +148,61 @@ describe("runtime API key persistence", () => {
     const result = await response.json();
 
     expect(response.status).toBe(201);
-    expect(result.fallback).toBe(true);
-    expect(result.keyRecord.user_id).toBe("local-dev-user");
     expect(mocks.from).not.toHaveBeenCalled();
+    expect(result.localDevelopment).toBe(true);
+    expect(result.key).toMatch(/^fp_live_[0-9a-f]{24}$/);
+    expect(result.keyRecord).toMatchObject({
+      user_id: "local-dev-user",
+      name: "Local runtime key",
+      key_prefix: `${result.key.slice(0, 14)}...`,
+      revoked_at: null,
+    });
+  });
+
+  it("creates a local key when Supabase authentication is not configured in development", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    mocks.requireApiUser.mockRejectedValue(new Error("Supabase authentication is not configured."));
+
+    const response = await POST(new Request("http://localhost:3000/api/runtime-api-keys", {
+      headers: { host: "localhost:3000", "content-type": "application/json" },
+      method: "POST",
+      body: JSON.stringify({ name: "Local runtime key" }),
+    }));
+    const result = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(result.localDevelopment).toBe(true);
+    expect(result.key).toMatch(/^fp_live_[0-9a-f]{24}$/);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("lists no server keys for an unauthenticated local developer", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    mocks.requireApiUser.mockResolvedValue({
+      authenticated: false,
+      response: new Response(null, { status: 401 }),
+    });
+
+    const response = await GET(new Request("http://localhost:3000/api/runtime-api-keys", {
+      headers: { host: "localhost:3000" },
+    }));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ keys: [], localDevelopment: true });
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("does not list keys as empty when the persistence table is missing", async () => {
+    const query = createQuery();
+    query.limit.mockResolvedValue({ data: null, error: { code: "42P01", message: "table missing" } });
+    mocks.from.mockReturnValue(query);
+
+    const response = await GET(new Request("https://faultplane.test/api/runtime-api-keys"));
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: expect.stringContaining("runtime_api_keys database migration"),
+    });
   });
 
   it("revokes a key only for its authenticated owner", async () => {

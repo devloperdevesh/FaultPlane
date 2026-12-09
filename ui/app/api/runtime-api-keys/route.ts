@@ -1,12 +1,12 @@
 import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { NextResponse } from "next/server";
+import { isLocalDevelopmentHost, LOCAL_DEVELOPMENT_USER_ID } from "@/lib/auth/localDevelopment";
 import { requireApiUser } from "@/lib/auth/requireAuth";
 import { createClient } from "@/lib/supabase/server";
-import { isLocalDevelopmentHost, LOCAL_DEVELOPMENT_USER_ID } from "@/lib/auth/localDevelopment";
 
 const KEY_COLUMNS = "id,user_id,name,key_prefix,created_at,revoked_at";
 type RuntimeKeyAuthorization =
-  | { userId: string; localFallback: boolean }
+  | { userId: string; localDevelopment: boolean }
   | { response: NextResponse };
 
 function isRuntimeKeyTableMissing(error: { code?: string; message?: string }) {
@@ -18,30 +18,37 @@ function isRuntimeKeyTableMissing(error: { code?: string; message?: string }) {
 
 async function authorizeRuntimeKeyRequest(request: Request): Promise<RuntimeKeyAuthorization> {
   const requestHost = request.headers.get("host") ?? new URL(request.url).host;
-  const isLocalDevelopment = isLocalDevelopmentHost(requestHost);
-  if (!isLocalDevelopment) {
-    const authorization = await requireApiUser();
-    return authorization.authenticated
-      ? { userId: authorization.user.id, localFallback: false }
-      : { response: authorization.response };
+  const localDevelopment = isLocalDevelopmentHost(requestHost);
+  let authorization: Awaited<ReturnType<typeof requireApiUser>>;
+  try {
+    authorization = await requireApiUser();
+  } catch (error) {
+    if (
+      localDevelopment
+      && error instanceof Error
+      && error.message === "Supabase authentication is not configured."
+    ) {
+      return { userId: LOCAL_DEVELOPMENT_USER_ID, localDevelopment: true };
+    }
+    throw error;
+  }
+  if (authorization.authenticated) {
+    return { userId: authorization.user.id, localDevelopment: false };
   }
 
-  try {
-    const authorization = await requireApiUser();
-    if (authorization.authenticated) {
-      return { userId: authorization.user.id, localFallback: false };
-    }
-  } catch (error) {
-    console.info("Using local API key storage because Supabase auth is unavailable in localhost development.", error);
-  }
-  return { userId: LOCAL_DEVELOPMENT_USER_ID, localFallback: true };
+  return localDevelopment
+    ? { userId: LOCAL_DEVELOPMENT_USER_ID, localDevelopment: true }
+    : { response: authorization.response };
 }
 
 export async function GET(request: Request) {
   const authorization = await authorizeRuntimeKeyRequest(request);
   if ("response" in authorization) return authorization.response;
-  if (authorization.localFallback) {
-    return NextResponse.json({ keys: [], fallback: true }, { headers: { "Cache-Control": "no-store" } });
+  if (authorization.localDevelopment) {
+    return NextResponse.json(
+      { keys: [], localDevelopment: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const supabase = await createClient();
@@ -54,13 +61,17 @@ export async function GET(request: Request) {
 
   if (error) {
     if (isRuntimeKeyTableMissing(error)) {
-      return NextResponse.json({ keys: [], fallback: true }, { headers: { "Cache-Control": "no-store" } });
+      console.error("Runtime API key storage is not provisioned.", error);
+      return NextResponse.json(
+        { error: "Runtime API key storage is not configured. Apply the runtime_api_keys database migration." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     }
     console.error("Could not load runtime API keys.", error);
     return NextResponse.json({ error: "Could not load runtime API keys." }, { status: 500 });
   }
 
-  return NextResponse.json({ keys: data ?? [], fallback: false }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ keys: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -84,6 +95,25 @@ export async function POST(request: Request) {
   }
 
   const key = `fp_live_${randomBytes(12).toString("hex")}`;
+  if (authorization.localDevelopment) {
+    const createdAt = new Date().toISOString();
+    return NextResponse.json({
+      key,
+      keyRecord: {
+        id: randomUUID(),
+        user_id: authorization.userId,
+        name,
+        key_prefix: `${key.slice(0, 14)}...`,
+        created_at: createdAt,
+        revoked_at: null,
+      },
+      localDevelopment: true,
+    }, {
+      status: 201,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   const keyDigest = await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   const metadata = {
     id: randomUUID(),
@@ -94,13 +124,6 @@ export async function POST(request: Request) {
     created_at: new Date().toISOString(),
     revoked_at: null,
   };
-  if (authorization.localFallback) {
-    return NextResponse.json({ key, keyRecord: metadata, fallback: true }, {
-      status: 201,
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("runtime_api_keys")
@@ -110,17 +133,17 @@ export async function POST(request: Request) {
 
   if (error) {
     if (isRuntimeKeyTableMissing(error)) {
-      return NextResponse.json({
-        key,
-        keyRecord: metadata,
-        fallback: true,
-      }, { status: 201, headers: { "Cache-Control": "no-store" } });
+      console.error("Runtime API key storage is not provisioned.", error);
+      return NextResponse.json(
+        { error: "Runtime API key storage is not configured. Apply the runtime_api_keys database migration." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     }
     console.error("Could not create runtime API key.", error);
     return NextResponse.json({ error: "Could not create runtime API key." }, { status: 500 });
   }
 
-  return NextResponse.json({ key, keyRecord: data, fallback: false }, {
+  return NextResponse.json({ key, keyRecord: data, localDevelopment: false }, {
     status: 201,
     headers: { "Cache-Control": "no-store" },
   });
@@ -129,6 +152,12 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const authorization = await authorizeRuntimeKeyRequest(request);
   if ("response" in authorization) return authorization.response;
+  if (authorization.localDevelopment) {
+    return NextResponse.json(
+      { error: "Local runtime keys are managed in browser storage." },
+      { status: 409, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   let payload: unknown;
   try {
@@ -146,12 +175,6 @@ export async function DELETE(request: Request) {
   }
 
   const revokedAt = new Date().toISOString();
-  if (authorization.localFallback) {
-    return NextResponse.json({ ok: true, fallback: true, revoked_at: revokedAt }, {
-      headers: { "Cache-Control": "no-store" },
-    });
-  }
-
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("runtime_api_keys")
@@ -164,16 +187,18 @@ export async function DELETE(request: Request) {
 
   if (error) {
     if (isRuntimeKeyTableMissing(error)) {
-      return NextResponse.json({ ok: true, fallback: true, revoked_at: revokedAt }, {
-        headers: { "Cache-Control": "no-store" },
-      });
+      console.error("Runtime API key storage is not provisioned.", error);
+      return NextResponse.json(
+        { error: "Runtime API key storage is not configured. Apply the runtime_api_keys database migration." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
     }
     console.error("Could not revoke runtime API key.", error);
     return NextResponse.json({ error: "Could not revoke runtime API key." }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: "Runtime API key was not found or is already revoked." }, { status: 404 });
 
-  return NextResponse.json({ ok: true, fallback: false, revoked_at: revokedAt }, {
+  return NextResponse.json({ ok: true, revoked_at: revokedAt }, {
     headers: { "Cache-Control": "no-store" },
   });
 }

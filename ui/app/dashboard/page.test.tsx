@@ -37,9 +37,9 @@ describe("dashboard landing page", () => {
 
     expect(page.props.initialUser).toEqual({
       id: "local-dev-user",
-      email: "local@faultplane.dev",
-      name: "Devesh Chauhan",
-      workspaceName: "FaultPlane workspace",
+      email: "",
+      name: "Local Developer",
+      workspaceName: "Local Development Workspace",
     });
   });
 

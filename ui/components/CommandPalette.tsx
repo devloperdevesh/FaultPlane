@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpRight, Command, Search, Zap } from "lucide-react";
+import { ArrowUpRight, Command, Search, X, Zap } from "lucide-react";
 import { announceLiveActivity } from "@/components/LiveActivityIsland";
 
 const DAEMON_COMMAND = "go run ./cmd/daemon";
@@ -119,8 +120,8 @@ export default function CommandPalette() {
         <span>Search or run a command...</span>
         <kbd><Command size={11} /> K</kbd>
       </button>
-      {open && (
-        <div className="fp-command-palette-backdrop" onMouseDown={(event) => {
+      {open && createPortal(
+        <div className="fp-command-palette-backdrop bg-zinc-950/40 backdrop-blur-sm" onMouseDown={(event) => {
           if (event.target === event.currentTarget) close();
         }}>
           <section className="fp-command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
@@ -134,7 +135,9 @@ export default function CommandPalette() {
                 placeholder="Search pages and actions..."
                 aria-label="Search commands"
               />
-              <kbd>ESC</kbd>
+              <button type="button" className="fp-command-palette-close" aria-label="Close" onClick={close}>
+                <X size={15} />
+              </button>
             </div>
             {error && <p className="fp-control-error" role="alert">{error}</p>}
             <div className="fp-command-palette-list" role="listbox">
@@ -157,7 +160,8 @@ export default function CommandPalette() {
             </div>
             <footer><span>Navigate anywhere in FaultPlane</span><span>↑↓ select · ↵ run · esc close</span></footer>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

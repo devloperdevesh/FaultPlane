@@ -35,11 +35,14 @@ describe("runtime workspaces", () => {
     expect(container.textContent).toContain("Waiting for Go Daemon");
     expect(container.textContent).toContain("Run: go run ./cmd/daemon");
     const addNode = Array.from(container.querySelectorAll("button"))
-      .find((button) => button.textContent?.includes("Add Standby GPU Node (Pro)"));
+      .find((button) => button.textContent?.includes("Add 2nd Standby GPU Node (Pro)"));
     act(() => addNode?.click());
 
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("$299/mo base + $29/node");
-    expect(container.querySelector<HTMLInputElement>("#fp-upgrade-nodes")?.max).toBe("50");
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Early Access / Design Partner Preview");
+    expect(dialog?.textContent).toContain("No checkout or payment details");
+    expect(dialog?.querySelector(".fp-early-access-button")?.textContent).toBe("Request Early Access");
+    expect(dialog?.querySelector("input[type='range']")).toBeNull();
   });
 
   it("shows daemon checkpoint and recovery counters without sample events", async () => {

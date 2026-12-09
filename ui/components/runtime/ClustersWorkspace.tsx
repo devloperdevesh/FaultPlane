@@ -17,7 +17,7 @@ export default function ClustersWorkspace() {
     <RoutePage
       eyebrow="Runtime"
       title="Clusters & Workers"
-      description="Inspect the current local Go daemon and the worker records it actually reports."
+      description="Check local daemon health, worker registrations, and recovery actions from one place."
     >
       <section className="fp-runtime-card">
         <header className="fp-runtime-card-heading">
@@ -28,14 +28,25 @@ export default function ClustersWorkspace() {
           <LocalDaemonStatus connected={status.connected} checking={checking} />
         </header>
 
+        <article className="fp-local-node-card">
+          <span className={`fp-local-node-health${status.connected ? " is-live" : ""}`} aria-hidden="true" />
+          <div>
+            <strong>Go runtime daemon</strong>
+            <small>Health endpoint · http://127.0.0.1:8080/health</small>
+          </div>
+          <span className={`fp-local-node-status${status.connected ? " is-live" : ""}`}>
+            {checking ? "Checking" : status.connected ? "Healthy" : "Offline"}
+          </span>
+        </article>
+
         <div className="fp-runtime-worker-summary">
-          <span><Server size={17} /> Worker registrations</span>
+          <span><Server size={17} /> Reported workers</span>
           <strong className="tabular-nums">
-            {status.connected ? status.metrics.workers.toLocaleString() : "0"}
+            {status.connected ? workers === null ? "—" : workers.length.toLocaleString() : "0"}
           </strong>
           <small>
             {status.connected
-              ? "Counter reported by the Go daemon; not an active-session count."
+              ? workers === null ? "Worker list unavailable" : "Current worker records from the daemon."
               : "Waiting for Go Daemon"}
           </small>
         </div>
@@ -62,7 +73,7 @@ export default function ClustersWorkspace() {
 
         <div className="fp-runtime-actions">
           <button type="button" className="fp-worker-pro-add" onClick={() => setUpgradeOpen(true)}>
-            <Plus size={14} /> Add Standby GPU Node (Pro)
+            <Plus size={14} /> Add 2nd Standby GPU Node (Pro)
           </button>
           <ManualFaultTestButton />
         </div>

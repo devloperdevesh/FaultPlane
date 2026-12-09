@@ -25,7 +25,7 @@ export default async function ApiKeysPage() {
       title="API keys"
       description="Create and manage your user-scoped FaultPlane runtime credentials. Full keys are shown only once."
     >
-      <RuntimeApiKeyManager userId={userId} showList />
+      <RuntimeApiKeyManager showList />
     </RoutePage>
   );
 }
