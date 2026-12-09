@@ -1,10 +1,5 @@
-import ResourceList from "@/components/resources/ResourceList";
+import { redirect } from "next/navigation";
 
-export default function WorkloadsPage() {
-  return (
-    <ResourceList
-      kind="workload"
-      description="Keep private workload records and open them directly from a stable workspace URL."
-    />
-  );
+export default function WorkloadsPage(): never {
+  redirect("/clusters");
 }

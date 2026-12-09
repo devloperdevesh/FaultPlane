@@ -35,7 +35,7 @@ describe("runtime workspaces", () => {
     expect(container.textContent).toContain("Waiting for Go Daemon");
     expect(container.textContent).toContain("Run: go run ./cmd/daemon");
     const addNode = Array.from(container.querySelectorAll("button"))
-      .find((button) => button.textContent?.includes("Add Standby GPU Node (Pro)"));
+      .find((button) => button.textContent?.includes("Add 2nd Standby GPU Node (Pro)"));
     act(() => addNode?.click());
 
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain("$299/mo base + $29/node");

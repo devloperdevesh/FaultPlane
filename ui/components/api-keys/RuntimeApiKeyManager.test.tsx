@@ -19,6 +19,7 @@ const savedKey = {
 };
 
 beforeEach(() => {
+  window.localStorage.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -27,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -38,15 +40,14 @@ describe("runtime API key manager", () => {
         return Response.json({
           key: generatedKey,
           keyRecord: { ...savedKey, key_prefix: `${generatedKey.slice(0, 14)}...` },
-          fallback: false,
         });
       }
-      return Response.json({ keys: [], fallback: false });
+      return Response.json({ keys: [] });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     await act(async () => {
-      root.render(<RuntimeApiKeyManager userId="user-123" />);
+      root.render(<RuntimeApiKeyManager />);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -62,17 +63,66 @@ describe("runtime API key manager", () => {
     expect(container.textContent).toContain("Full key is shown once.");
   });
 
-  it("loads saved keys and revokes them through the user-scoped API", async () => {
+  it("persists local developer keys in browser storage and reloads them", async () => {
+    const generatedKey = "fp_live_0123456789abcdef01234567";
+    const localKey = {
+      ...savedKey,
+      user_id: "local-dev-user",
+      name: "Local runtime key",
+      key_prefix: `${generatedKey.slice(0, 14)}...`,
+    };
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "DELETE") {
-        return Response.json({ ok: true, fallback: false, revoked_at: "2026-12-04T12:05:00.000Z" });
+      if (init?.method === "POST") {
+        return Response.json({
+          key: generatedKey,
+          keyRecord: localKey,
+          localDevelopment: true,
+        }, { status: 201 });
       }
-      return Response.json({ keys: [savedKey], fallback: false });
+      return Response.json({ keys: [], localDevelopment: true });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     await act(async () => {
-      root.render(<RuntimeApiKeyManager userId="user-123" showList />);
+      root.render(<RuntimeApiKeyManager showList />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(".fp-runtime-key-actions button")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector(".fp-new-key-reveal code")?.textContent).toBe(generatedKey);
+    expect(JSON.parse(window.localStorage.getItem("faultplane:local-runtime-keys:v1") ?? "[]"))
+      .toEqual([localKey]);
+
+    await act(async () => {
+      root.render(null);
+      await Promise.resolve();
+      root.render(<RuntimeApiKeyManager showList />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain("Local runtime key");
+    expect(fetchMock).toHaveBeenCalledWith("/api/runtime-api-keys", expect.objectContaining({
+      cache: "no-store",
+    }));
+  });
+
+  it("loads saved keys and revokes them through the user-scoped API", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        return Response.json({ ok: true, revoked_at: "2026-12-04T12:05:00.000Z" });
+      }
+      return Response.json({ keys: [savedKey] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await act(async () => {
+      root.render(<RuntimeApiKeyManager showList />);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -95,18 +145,21 @@ describe("runtime API key manager", () => {
     expect(container.querySelector('[aria-label="Revoke Production runtime key"]')).toBeNull();
   });
 
-  it("keeps local fallback details out of the dashboard quickstart", async () => {
+  it("surfaces API errors instead of showing unsaved local keys", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      Response.json({ keys: [], fallback: true }),
+      Response.json(
+        { error: "Runtime API key storage is not configured." },
+        { status: 503 },
+      ),
     ));
 
     await act(async () => {
-      root.render(<RuntimeApiKeyManager userId="user-123" />);
+      root.render(<RuntimeApiKeyManager />);
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(container.textContent).not.toContain("Local fallback");
-    expect(container.textContent).not.toContain("Supabase table");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("storage is not configured");
+    expect(container.querySelector(".fp-runtime-key-list")).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT:${path}`);
   }),
+  headers: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -15,11 +16,16 @@ vi.mock("next/navigation", () => ({
   redirect: mocks.redirect,
 }));
 
+vi.mock("next/headers", () => ({
+  headers: mocks.headers,
+}));
+
 import RootPage from "./page";
 
 describe("root auth redirects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.headers.mockResolvedValue({ get: () => "faultplane.example" });
   });
 
   it("forwards auth codes to the callback route", async () => {

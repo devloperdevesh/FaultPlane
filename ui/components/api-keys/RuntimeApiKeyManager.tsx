@@ -12,59 +12,62 @@ type RuntimeApiKey = {
   key_hash?: string;
   created_at: string;
   revoked_at: string | null;
-  localOnly?: boolean;
 };
 
 type RuntimeApiKeyResponse = {
   keys?: RuntimeApiKey[];
   key?: string;
   keyRecord?: RuntimeApiKey;
-  fallback?: boolean;
+  localDevelopment?: boolean;
   error?: string;
 };
 
 const pendingActionKey = "faultplane:pending-command";
-const localKeyStorage = (userId: string) => `faultplane:runtime-keys:v1:${userId}`;
+const localKeysStorageKey = "faultplane:local-runtime-keys:v1";
+const localDeveloperUserId = "local-dev-user";
 
-function readLocalKeys(userId: string): RuntimeApiKey[] {
-  const raw = window.localStorage.getItem(localKeyStorage(userId));
-  if (!raw) return [];
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) {
-    throw new Error("Saved local API key metadata has an invalid format.");
-  }
-  return parsed.filter((record): record is RuntimeApiKey =>
-    Boolean(
-      record
-      && typeof record === "object"
-      && "user_id" in record
-      && record.user_id === userId
-      && "id" in record
-      && typeof record.id === "string"
-      && "name" in record
-      && typeof record.name === "string"
-      && "key_prefix" in record
-      && typeof record.key_prefix === "string"
-      && "created_at" in record
-      && typeof record.created_at === "string"
-      && "revoked_at" in record
-      && (record.revoked_at === null || typeof record.revoked_at === "string"),
-    ),
-  ).map((record) => ({ ...record, localOnly: true }));
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function saveLocalKeys(userId: string, records: RuntimeApiKey[]) {
-  window.localStorage.setItem(localKeyStorage(userId), JSON.stringify(records));
+function isRuntimeApiKey(value: unknown): value is RuntimeApiKey {
+  if (!isRecord(value)) return false;
+  const key = value;
+  return typeof key.id === "string"
+    && typeof key.user_id === "string"
+    && typeof key.name === "string"
+    && typeof key.key_prefix === "string"
+    && typeof key.created_at === "string"
+    && (typeof key.revoked_at === "string" || key.revoked_at === null);
+}
+
+function readLocalRuntimeKeys(): RuntimeApiKey[] {
+  const stored = window.localStorage.getItem(localKeysStorageKey);
+  if (stored === null) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stored);
+  } catch {
+    throw new Error("Saved local runtime keys are invalid JSON; remove the local key cache and retry.");
+  }
+  if (!Array.isArray(parsed) || !parsed.every(isRuntimeApiKey)) {
+    throw new Error("Saved local runtime keys have an invalid format.");
+  }
+  return parsed;
+}
+
+function writeLocalRuntimeKeys(keys: RuntimeApiKey[]) {
+  window.localStorage.setItem(localKeysStorageKey, JSON.stringify(keys));
 }
 
 export default function RuntimeApiKeyManager({
-  userId,
   onKeyCreated,
   showList = false,
+  generateLabel = "Generate Runtime Key",
 }: {
-  userId: string;
   onKeyCreated?: (key: string) => void;
   showList?: boolean;
+  generateLabel?: string;
 }) {
   const [keys, setKeys] = useState<RuntimeApiKey[]>([]);
   const [newKey, setNewKey] = useState("");
@@ -73,6 +76,7 @@ export default function RuntimeApiKeyManager({
   const [isCopied, setIsCopied] = useState(false);
   const [error, setError] = useState("");
   const [revokingKeyId, setRevokingKeyId] = useState("");
+  const [keyName, setKeyName] = useState("Runtime API Key");
 
   const createKey = useCallback(async () => {
     setIsGenerating(true);
@@ -83,23 +87,28 @@ export default function RuntimeApiKeyManager({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ name: "FaultPlane Runtime Key" }),
+        body: JSON.stringify({ name: keyName.trim() || "Runtime API Key" }),
       });
       const result = await response.json() as RuntimeApiKeyResponse;
-      if (!response.ok || !result.key || !result.keyRecord) {
+      const keyRecord = result.keyRecord;
+      if (!response.ok || !result.key || !keyRecord) {
         throw new Error(result.error || "Could not create a runtime API key.");
       }
 
       setNewKey(result.key);
       onKeyCreated?.(result.key);
-      if (result.fallback) {
-        const record = { ...result.keyRecord, localOnly: true };
-        const localKeys = readLocalKeys(userId).filter((key) => key.id !== record.id);
-        const nextKeys = [record, ...localKeys];
-        saveLocalKeys(userId, nextKeys);
+      if (result.localDevelopment) {
+        const nextKeys = [keyRecord, ...readLocalRuntimeKeys().filter((key) => key.id !== keyRecord.id)];
+        try {
+          writeLocalRuntimeKeys(nextKeys);
+        } catch (caught) {
+          const reason = caught instanceof Error ? caught.message : "browser storage is unavailable";
+          setError(`Key generated, but local metadata could not be saved: ${reason}`);
+          return;
+        }
         setKeys(nextKeys);
       } else {
-        setKeys((current) => [result.keyRecord!, ...current.filter((key) => key.id !== result.keyRecord!.id)]);
+        setKeys((current) => [keyRecord, ...current.filter((key) => key.id !== keyRecord.id)]);
       }
       announceLiveActivity("✓ Runtime Key Created");
     } catch (caught) {
@@ -107,7 +116,7 @@ export default function RuntimeApiKeyManager({
     } finally {
       setIsGenerating(false);
     }
-  }, [onKeyCreated, userId]);
+  }, [keyName, onKeyCreated]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,14 +129,8 @@ export default function RuntimeApiKeyManager({
         });
         const result = await response.json() as RuntimeApiKeyResponse;
         if (!response.ok) throw new Error(result.error || "Could not load runtime API keys.");
-        const localKeys = readLocalKeys(userId);
-        if (result.fallback) {
-          setKeys(localKeys);
-        } else {
-          const remoteKeys = result.keys ?? [];
-          const remoteIds = new Set(remoteKeys.map((key) => key.id));
-          setKeys([...remoteKeys, ...localKeys.filter((key) => !remoteIds.has(key.id))]);
-        }
+        if (!Array.isArray(result.keys)) throw new Error("Runtime API key service returned an invalid response.");
+        setKeys(result.localDevelopment ? readLocalRuntimeKeys() : result.keys);
       } catch (caught) {
         if (!controller.signal.aborted) {
           setError(caught instanceof Error ? caught.message : "Could not load runtime API keys.");
@@ -138,7 +141,7 @@ export default function RuntimeApiKeyManager({
     };
     void loadKeys();
     return () => controller.abort();
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     let errorTimer: number | null = null;
@@ -181,13 +184,28 @@ export default function RuntimeApiKeyManager({
     setError("");
     setRevokingKeyId(key.id);
     try {
+      if (key.user_id === localDeveloperUserId) {
+        const revokedAt = new Date().toISOString();
+        const storedKeys = readLocalRuntimeKeys();
+        const nextKeys = storedKeys.map((savedKey) => savedKey.id === key.id
+          ? { ...savedKey, revoked_at: revokedAt }
+          : savedKey);
+        if (!storedKeys.some((savedKey) => savedKey.id === key.id)) {
+          throw new Error("Local runtime key was not found in browser storage.");
+        }
+        writeLocalRuntimeKeys(nextKeys);
+        setKeys(nextKeys);
+        announceLiveActivity("✓ Runtime Key Revoked");
+        return;
+      }
+
       const response = await fetch("/api/runtime-api-keys", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({ id: key.id }),
       });
-      const result = await response.json() as { ok?: boolean; fallback?: boolean; revoked_at?: string; error?: string };
+      const result = await response.json() as { ok?: boolean; revoked_at?: string; error?: string };
       if (!response.ok || !result.ok || !result.revoked_at) {
         throw new Error(result.error || "Could not revoke the runtime API key.");
       }
@@ -195,9 +213,6 @@ export default function RuntimeApiKeyManager({
       const nextKeys = keys.map((savedKey) => savedKey.id === key.id
         ? { ...savedKey, revoked_at: result.revoked_at! }
         : savedKey);
-      if (result.fallback) {
-        saveLocalKeys(userId, nextKeys.map((savedKey) => ({ ...savedKey, localOnly: true })));
-      }
       setKeys(nextKeys);
       announceLiveActivity("✓ Runtime Key Revoked");
     } catch (caught) {
@@ -210,8 +225,19 @@ export default function RuntimeApiKeyManager({
   return (
     <div className={`fp-runtime-key-manager${showList ? " is-full" : ""}`}>
       <div className="fp-runtime-key-actions">
+        {showList && (
+          <label className="fp-runtime-key-name">
+            <span>Key name</span>
+            <input
+              value={keyName}
+              onChange={(event) => setKeyName(event.target.value)}
+              placeholder="Production agent"
+              maxLength={100}
+            />
+          </label>
+        )}
         <button type="button" className="fp-control-primary" onClick={() => void createKey()} disabled={isGenerating}>
-          <Plus size={14} /> {isGenerating ? "Generating..." : "Generate Runtime Key"}
+          <Plus size={14} /> {isGenerating ? "Generating..." : showList ? "+ Generate Free Key" : generateLabel}
         </button>
         {keys.length > 0 && <span className="fp-runtime-key-count">{keys.length} saved key{keys.length === 1 ? "" : "s"}</span>}
       </div>
@@ -240,8 +266,8 @@ export default function RuntimeApiKeyManager({
               <span className="fp-runtime-key-row-icon"><KeyRound size={16} /></span>
               <div><strong>{key.name}</strong><code>{key.key_prefix}</code></div>
               <time dateTime={key.created_at}>{new Date(key.created_at).toLocaleDateString()}</time>
-              <span className={`fp-key-storage-status${key.localOnly ? " is-local" : ""}${key.revoked_at ? " is-revoked" : ""}`}>
-                {key.revoked_at ? "Revoked" : key.localOnly ? "Local only" : "Active"}
+              <span className={`fp-key-storage-status${key.revoked_at ? " is-revoked" : ""}`}>
+                {key.revoked_at ? "Revoked" : "Active"}
               </span>
               {!key.revoked_at && (
                 <button

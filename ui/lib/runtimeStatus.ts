@@ -7,6 +7,7 @@ export type DaemonMetrics = {
   failovers_total: number;
   last_failover_ms: number | null;
   failover_ms: number | null;
+  stream_byte_offset: number | null;
   tokens_preserved: number | null;
   worker_status: string | null;
   requests: number;
@@ -46,7 +47,7 @@ export type RuntimeWorker = {
 };
 
 export type RuntimeStatus =
-  | { connected: false; metrics: null }
+  | { connected: false; metrics: null; error?: string }
   | {
       connected: true;
       metrics: DaemonMetrics;

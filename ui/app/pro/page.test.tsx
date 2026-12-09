@@ -22,26 +22,30 @@ afterEach(() => {
 });
 
 describe("Shield Pro plan comparison", () => {
-  it("calculates a 1–50 node quote and routes to the request flow", () => {
-    const slider = container.querySelector<HTMLInputElement>("#fp-pro-nodes");
+  it("calculates transparent node and agent-minute pricing with modeled retry savings", () => {
+    const nodeSlider = container.querySelector<HTMLInputElement>("#fp-pro-nodes");
+    const minuteSlider = container.querySelector<HTMLInputElement>("#fp-pro-agent-minutes");
     const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     act(() => {
-      valueSetter?.call(slider, "50");
-      slider?.dispatchEvent(new Event("input", { bubbles: true }));
-      slider?.dispatchEvent(new Event("change", { bubbles: true }));
+      valueSetter?.call(nodeSlider, "50");
+      nodeSlider?.dispatchEvent(new Event("input", { bubbles: true }));
+      nodeSlider?.dispatchEvent(new Event("change", { bubbles: true }));
+      valueSetter?.call(minuteSlider, "10000");
+      minuteSlider?.dispatchEvent(new Event("input", { bubbles: true }));
+      minuteSlider?.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
     expect(container.textContent).toContain("$1,749/mo");
-    expect(slider?.min).toBe("1");
-    expect(slider?.max).toBe("50");
-    expect(container.querySelector<HTMLAnchorElement>(".fp-plan-cta")?.getAttribute("href")).toBe(
-      "/checkout?plan=shield-pro&nodes=50",
-    );
+    expect(container.textContent).toContain("$5,247–$8,745");
+    expect(nodeSlider?.min).toBe("1");
+    expect(nodeSlider?.max).toBe("50");
+    expect(minuteSlider?.min).toBe("10000");
+    expect(minuteSlider?.max).toBe("1000000");
+    expect(container.querySelector(".fp-early-access-button")?.textContent).toBe("Request Early Access");
+    expect(container.textContent).toContain("$0/mo");
+    expect(container.textContent).toContain("$0.004 per extra agent-minute");
     expect(container.textContent).toContain("Free Core");
-    expect(container.textContent).toContain("Hard $/hr Runaway-Token Spend Caps");
-    expect(container.textContent).toContain("GPU plans from $328/mo");
-    expect(container.textContent).toContain("Team-reviewed Shield™ Pro requests");
-    expect(container.textContent).not.toContain("Request flow; no payment is processed here");
-    expect(container.textContent).not.toContain("No charge or license activation occurs on this page.");
+    expect(container.textContent).toContain("10,000 checkpointed agent-minutes/mo included");
+    expect(container.textContent).toContain("Illustrative 3×–5× retry-savings model");
   });
 });

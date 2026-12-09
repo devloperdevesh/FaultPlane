@@ -22,7 +22,7 @@ let root: Root;
 const writeText = vi.fn();
 
 function clickCommand(label: string) {
-  const command = Array.from(container.querySelectorAll("button"))
+  const command = Array.from(document.body.querySelectorAll("button"))
     .find((button) => button.textContent?.includes(label));
   if (!command) throw new Error(`Command not found: ${label}`);
   act(() => command.click());
@@ -51,10 +51,22 @@ describe("command palette", () => {
   it("opens with Ctrl+K and exposes the dashboard actions", () => {
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true })));
 
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(container.textContent).toContain("Run Manual Fault Test (Local Run)");
-    expect(container.textContent).toContain("Generate Free Runtime API Key");
-    expect(container.textContent).not.toContain("9.4ms");
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.body.textContent).toContain("Run Manual Fault Test (Local Run)");
+    expect(document.body.textContent).toContain("Generate Free Runtime API Key");
+    expect(document.body.textContent).not.toContain("9.4ms");
+  });
+
+  it("uses a dark frosted backdrop and an accessible close button", () => {
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true })));
+
+    const backdrop = document.body.querySelector(".fp-command-palette-backdrop");
+    const closeButton = document.body.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
+    expect(backdrop?.classList.contains("bg-zinc-950/40")).toBe(true);
+    expect(backdrop?.classList.contains("backdrop-blur-sm")).toBe(true);
+    expect(closeButton).not.toBeNull();
+    act(() => closeButton?.click());
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("navigates to the real checkpoint and event workspace for a local manual test", () => {
@@ -82,6 +94,6 @@ describe("command palette", () => {
     });
 
     expect(writeText).toHaveBeenCalledWith("go run ./cmd/daemon");
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 });

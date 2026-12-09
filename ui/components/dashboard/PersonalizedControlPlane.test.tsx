@@ -49,11 +49,14 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).includes("/api/runtime-api-keys")) {
       if (init?.method === "POST") {
-        return Response.json({ key: generatedKey, keyRecord: runtimeKeyRecord(), fallback: false }, { status: 201 });
+        return Response.json({ key: generatedKey, keyRecord: runtimeKeyRecord() }, { status: 201 });
       }
-      return Response.json({ keys: [], fallback: false });
+      return Response.json({ keys: [] });
     }
     if (String(input) === "/api/runtime/status") return Response.json({ connected: false, metrics: null });
+    if (String(input) === "/api/runtime/simulate") {
+      return Response.json({ status: "recovered", simulation: true, latency_ms: 12.5, session_id: "test-session" });
+    }
     return Promise.reject(new Error("Local daemon is offline"));
   }));
   Object.defineProperty(navigator, "clipboard", {
@@ -73,35 +76,86 @@ afterEach(() => {
 });
 
 describe("personalized Control Plane dashboard", () => {
-  it("greets the authenticated user and shows the free-tier quickstart", async () => {
+  it("greets the authenticated user and shows unavailable metrics as unknown", async () => {
     await renderControlPlane();
 
     expect(container.querySelector("h1")?.textContent).toMatch(
-      /^Good (morning|afternoon|evening), Example Engineer — your runtime is ready\.$/,
+      /^Good (morning|afternoon|evening), Example Engineer — your runtime is offline\.$/,
     );
-    expect(container.textContent).toContain("FaultPlane workspace · Free Core");
-    expect(container.textContent).toContain("Live daemon telemetry for long-running AI workflows");
+    expect(container.textContent).toContain("Example Engineer's Workspace");
+    expect(container.textContent).toContain("No local Go daemon detected.");
     expect(container.textContent).toContain("60-Second Connect");
     expect(container.textContent).toContain("Active Sessions");
-    expect(container.textContent).toContain("Active Sessions0");
+    expect(container.textContent).toContain("Active Sessions—");
     expect(container.textContent).toContain("Measured Failover Latency—");
-    expect(container.textContent).toContain("Checkpoints Recorded0");
-    expect(container.textContent).toContain("Go Daemon0 / Offline");
+    expect(container.textContent).toContain("Checkpoints Recorded—");
+    expect(container.textContent).toContain("Checkpointed Agent-Minutes—");
+    expect(container.textContent).toContain("Stream Byte Offset—");
+    expect(container.textContent).toContain("Go DaemonOffline");
     expect(container.querySelectorAll(".fp-bento-tile")).toHaveLength(4);
+    const commandStrip = container.querySelector(".fp-command-strip");
+    expect(commandStrip?.classList.contains("grid-cols-1")).toBe(true);
+    expect(commandStrip?.classList.contains("md:grid-cols-2")).toBe(true);
+    expect(commandStrip?.children).toHaveLength(2);
+    expect(commandStrip?.querySelectorAll(".p-3\\.5")).toHaveLength(2);
+    const metricsGrid = container.querySelector(".fp-bento-metrics");
+    expect(metricsGrid?.classList.contains("grid-cols-2")).toBe(true);
+    expect(metricsGrid?.classList.contains("lg:grid-cols-4")).toBe(true);
+    expect(metricsGrid?.classList.contains("gap-3")).toBe(true);
+    expect(metricsGrid?.querySelectorAll(".p-4")).toHaveLength(4);
+    expect(container.querySelector(".fp-connect-segments")?.classList.contains("grid-cols-3")).toBe(true);
+    expect(container.querySelector(".fp-connect-segments")?.classList.contains("gap-1")).toBe(true);
+    expect(container.querySelector(".fp-connect-segments")?.children).toHaveLength(3);
     expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain("Generate API Key");
+    expect(container.querySelector(".fp-connect-step pre code")?.textContent).toContain("Authorization: Bearer");
+    expect(container.querySelector(".fp-connect-key-action .fp-control-primary")?.textContent?.trim()).toBe("Generate Free Key");
     expect(container.querySelector('[role="tabpanel"]')?.textContent).not.toContain("Start Go Daemon");
+    expect(container.querySelectorAll(".fp-simulate-crash")).toHaveLength(1);
+    expect(container.querySelector(".fp-failover-card header")?.textContent).toContain("Simulate Crash");
+    expect(container.querySelector(".fp-simulate-crash")?.getAttribute("title")).toContain("no real worker is terminated");
+    expect(container.querySelector(".fp-simulation-label")?.textContent).toBe("SIMULATION");
+    expect(container.querySelector(".fp-failover-actions button")).toBeNull();
+    expect(container.querySelector(".fp-failover-flow")?.textContent).toContain("Agent");
+    expect(container.querySelector(".fp-failover-flow")?.textContent).toContain("Ring Buffer");
+    expect(container.querySelector(".fp-failover-flow")?.textContent).toContain("GPU Worker");
   });
 
   it("cleans up short auth names and shows the active workspace", async () => {
     await renderControlPlane("  xyz  ", "Studio 7");
 
     expect(container.querySelector("h1")?.textContent).toMatch(
-      /^Good (morning|afternoon|evening), Xyz — your runtime is ready\.$/,
+      /^Good (morning|afternoon|evening), Xyz — your runtime is offline\.$/,
     );
-    expect(container.textContent).toContain("Studio 7 · Free Core");
+    expect(container.textContent).toContain("Studio 7");
   });
 
-  it("uses live Go daemon metrics and polls the same-origin status bridge every three seconds", async () => {
+  it("keeps the active setup snippet above one free-key action on each connect step", async () => {
+    await renderControlPlane();
+
+    const steps = [
+      ["1. API Key", "Authorization: Bearer"],
+      ["2. Go Daemon", "go run ./cmd/daemon"],
+      ["3. SDK Line", "base_url="],
+    ];
+
+    for (const [label, snippet] of steps) {
+      clickButton(label);
+      const panel = container.querySelector('[role="tabpanel"]');
+      const snippetText = panel?.querySelector(".fp-connect-step pre code")?.textContent ?? "";
+      const snippetElement = panel?.querySelector(".fp-connect-step pre");
+      const keyAction = panel?.querySelector(".fp-connect-key-action");
+      expect(snippetText).toContain(snippet);
+      expect(panel?.querySelectorAll(".fp-connect-key-action .fp-control-primary")).toHaveLength(1);
+      expect(panel?.textContent).toContain("Generate Free Key");
+      expect(
+        snippetElement && keyAction
+          ? Boolean(snippetElement.compareDocumentPosition(keyAction) & Node.DOCUMENT_POSITION_FOLLOWING)
+          : false,
+      ).toBe(true);
+    }
+  });
+
+  it("uses live Go daemon metrics and polls the same-origin bridge every 1.5 seconds", async () => {
     const metrics = {
       status: "healthy",
       service: "faultplane",
@@ -111,6 +165,7 @@ describe("personalized Control Plane dashboard", () => {
       failovers_total: 1,
       last_failover_ms: 9.4,
       failover_ms: 9.4,
+      stream_byte_offset: 4096,
       tokens_preserved: 100,
       worker_status: null,
       requests: 23,
@@ -141,17 +196,22 @@ describe("personalized Control Plane dashboard", () => {
         return Response.json({ connected: true, metrics, events, workers: [] });
       }
       if (String(input).includes("/api/runtime-api-keys")) {
-        return Response.json({ keys: [], fallback: false });
+        return Response.json({ keys: [] });
       }
       return Promise.reject(new Error("unexpected request"));
     }));
 
     await renderControlPlane();
 
+    expect(container.querySelector("h1")?.textContent).toMatch(
+      /^Good (morning|afternoon|evening), Example Engineer — your runtime is connected\.$/,
+    );
     expect(container.textContent).toContain("Connected");
     expect(container.textContent).toContain("Active Sessions3");
     expect(container.textContent).toContain("Measured Failover Latency9.4ms");
     expect(container.textContent).toContain("Checkpoints Recorded7");
+    expect(container.textContent).toContain("Checkpointed Agent-Minutes0.01667 min");
+    expect(container.textContent).toContain("Stream Byte Offset4,096 B");
     expect(container.textContent).toContain("Checkpoint recorded");
     expect(container.textContent).toContain("Recovery completed");
     expect(container.textContent).toContain("Agent simulator");
@@ -160,13 +220,27 @@ describe("personalized Control Plane dashboard", () => {
       credentials: "same-origin",
       signal: expect.any(AbortSignal),
     }));
-    expect(intervalSpy).toHaveBeenCalledWith(expect.any(Function), 3000);
+    expect(intervalSpy).toHaveBeenCalledWith(expect.any(Function), 1500);
     intervalSpy.mockRestore();
+  });
+
+  it("surfaces status request errors without inventing metric values", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/runtime/status") throw new Error("Runtime status request failed: 503");
+      if (String(input).includes("/api/runtime-api-keys")) return Response.json({ keys: [] });
+      return Response.json({});
+    }));
+
+    await renderControlPlane();
+
+    expect(container.textContent).toContain("Unable to refresh runtime telemetry: Runtime status request failed: 503");
+    expect(container.textContent).toContain("Active Sessions—");
+    expect(container.textContent).toContain("Checkpoints Recorded—");
   });
 
   it("creates a scoped runtime key and uses it in the copyable SDK snippet", async () => {
     await renderControlPlane();
-    clickButton("Generate Runtime Key");
+    clickButton("Generate Free Key");
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
     const key = container.querySelector<HTMLElement>(".fp-new-key-reveal code")?.textContent;
@@ -180,6 +254,12 @@ describe("personalized Control Plane dashboard", () => {
 
     clickButton("3. SDK Line");
     expect(container.textContent).toContain(`api_key="${key}"`);
+    clickButton("OpenAI Python");
+    const integrationSnippet = container.querySelector(".fp-stack-example pre code")?.textContent ?? "";
+    expect(integrationSnippet).toContain(`api_key="${key}"`);
+    clickButton("Copy example");
+    await act(async () => Promise.resolve());
+    expect(writeText).toHaveBeenLastCalledWith(integrationSnippet);
   });
 
   it("offers copyable Python, TypeScript, vLLM, and cURL snippets", async () => {
@@ -189,9 +269,31 @@ describe("personalized Control Plane dashboard", () => {
     expect(container.querySelectorAll(".fp-sdk-tabs [role='tab']")).toHaveLength(4);
     for (const language of ["TypeScript", "vLLM", "cURL"]) {
       clickButton(language);
-      expect(container.textContent).toContain("http://localhost:8080/v1");
+      expect(container.textContent).toContain("http://localhost:9090/v1");
     }
     expect(container.textContent).toContain("Authorization: Bearer");
+  });
+
+  it("provides complete framework-specific install and request examples", async () => {
+    await renderControlPlane();
+
+    const expectedSnippets: Record<string, string[]> = {
+      "OpenAI Python": ["from openai import OpenAI", "chat.completions.create"],
+      LangGraph: ["from langgraph.graph import", "graph.invoke"],
+      CrewAI: ["from crewai import", "kickoff()"],
+      vLLM: ["meta-llama/Llama-3.1-8B-Instruct", "chat.completions.create"],
+      Anthropic: ["from anthropic import Anthropic", "messages.create"],
+      cURL: ["curl.exe", "/v1/chat/completions", "Authorization: Bearer"],
+    };
+
+    for (const [framework, requiredParts] of Object.entries(expectedSnippets)) {
+      clickButton(framework);
+      const snippet = container.querySelector(".fp-stack-example pre code")?.textContent ?? "";
+      expect(snippet).toContain("fp_live_<generate-a-key>");
+      expect(container.querySelector(".fp-stack-example>header code")?.textContent).toBeTruthy();
+      for (const part of requiredParts) expect(snippet).toContain(part);
+      expect(container.textContent).toContain("compatible inference API");
+    }
   });
 
   it("copies the exact daemon setup command and shows feedback", async () => {
@@ -219,18 +321,17 @@ describe("personalized Control Plane dashboard", () => {
     expect(container.textContent).toContain("Copied");
   });
 
-  it("runs a failover flow simulation without reporting it as measured daemon telemetry", async () => {
+  it("triggers a live daemon failover and displays its measured latency", async () => {
     await renderControlPlane();
-    vi.useFakeTimers();
     clickButton("Simulate Crash");
     expect(container.textContent).toContain("Simulating…");
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(900);
+      await Promise.resolve();
+      await Promise.resolve();
     });
-
-    expect(container.textContent).toContain("Simulation complete");
-    expect(container.textContent).toContain("SIMULATION");
-    expect(container.textContent).not.toContain("9.4ms");
+    expect(container.textContent).toContain("Simulated worker transition recorded");
+    expect(container.textContent).toContain("12.5 ms");
+    expect(container.textContent).toContain("Recovery, in motion.");
   });
 
   it("reports clipboard failures instead of claiming a copy succeeded", async () => {

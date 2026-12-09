@@ -6,7 +6,11 @@ import type { RuntimeEvent } from "@/lib/runtimeStatus";
 const EMPTY_MESSAGE = "No live runtime events yet — start the local Go daemon or run agent_sim to record real events";
 
 function isOperationalEvent(event: RuntimeEvent) {
-  if (event.type === "worker_failed" || event.type === "worker_recovered") return true;
+  if (
+    event.type === "worker_failed"
+    || event.type === "worker_recovered"
+    || event.type === "failover_simulation_completed"
+  ) return true;
   const path = event.metadata?.path ?? "";
   return event.metadata?.method === "POST" && (path === "/api/checkpoint" || path === "/api/recover");
 }
@@ -15,6 +19,9 @@ function describeEvent(event: RuntimeEvent) {
   if (event.type === "worker_failed" || event.type === "worker_recovered") {
     const workerId = event.metadata?.node_id;
     return [event.type.replaceAll("_", " "), workerId].filter(Boolean).join(" · ");
+  }
+  if (event.type === "failover_simulation_completed") {
+    return ["failover simulation completed", event.metadata?.worker_id].filter(Boolean).join(" · ");
   }
   return `${event.metadata?.method ?? "Request"} ${event.metadata?.path ?? ""} · ${event.type.replaceAll("_", " ")}`;
 }
