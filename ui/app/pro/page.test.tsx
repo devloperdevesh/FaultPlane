@@ -21,8 +21,8 @@ afterEach(() => {
   container.remove();
 });
 
-describe("Shield Pro plan comparison", () => {
-  it("calculates transparent node and agent-minute pricing with modeled retry savings", () => {
+describe("Shield Pro estimator", () => {
+  it("calculates transparent pricing and savings without duplicating the Free Core plan", () => {
     const nodeSlider = container.querySelector<HTMLInputElement>("#fp-pro-nodes");
     const minuteSlider = container.querySelector<HTMLInputElement>("#fp-pro-agent-minutes");
     const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -42,10 +42,12 @@ describe("Shield Pro plan comparison", () => {
     expect(minuteSlider?.min).toBe("10000");
     expect(minuteSlider?.max).toBe("1000000");
     expect(container.querySelector(".fp-early-access-button")?.textContent).toBe("Request Early Access");
-    expect(container.textContent).toContain("$0/mo");
-    expect(container.textContent).toContain("$0.004 per extra agent-minute");
-    expect(container.textContent).toContain("Free Core");
-    expect(container.textContent).toContain("10,000 checkpointed agent-minutes/mo included");
+    expect(container.textContent).toContain("$0.004");
+    expect(container.textContent).toContain("10,000 checkpointed agent-minutes each month are included");
     expect(container.textContent).toContain("Illustrative 3×–5× retry-savings model");
+    expect(container.querySelectorAll("main > section")).toHaveLength(2);
+    expect(container.textContent).not.toContain("AVAILABLE TO EVERY SIGNED-UP USER");
+    expect(container.textContent).not.toContain("Continue with Free Core");
+    expect(container.querySelector(".fp-plan-card")).toBeNull();
   });
 });
