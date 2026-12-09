@@ -247,6 +247,12 @@ body:has(.fp-login-page){overflow:auto;background:#FAFAFA;color:#18181b}
 .fp-login-form{display:grid;gap:14px}
 .fp-login-form label{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:0 3px;color:#344054;font-size:12px;font-weight:600}
 .fp-login-required{color:#64748b}
+.fp-login-field{display:grid;min-width:0;gap:7px}
+.fp-login-form .fp-login-field>label{display:block}
+.fp-login-field .fp-login-input-wrap{margin-top:0}
+.fp-login-page :is(a,button,input[type="checkbox"]):focus-visible{outline:2px solid #1A73E8;outline-offset:3px}
+.fp-login-oauth button[aria-describedby="auth-status"]:disabled,.fp-login-submit[aria-describedby="auth-status"]:disabled{cursor:not-allowed}
+@media(max-width:420px){.fp-login-card .fp-login-oauth{grid-template-columns:minmax(0,1fr)}}
 .fp-login-input-wrap{grid-column:1/-1;height:42px;display:flex;align-items:center;gap:10px;margin-top:7px;padding:0 12px;border:1px solid #e4e7ec;border-radius:8px;background:#fff;color:#98a2b3;transition:border-color .15s,box-shadow .15s}
 .fp-login-input-wrap:focus-within{border-color:#1A73E8;box-shadow:0 0 0 3px rgba(26,115,232,.15)}
 .fp-login-input-wrap>svg{flex:none}
