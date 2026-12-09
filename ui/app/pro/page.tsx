@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Shield, Sparkles } from "lucide-react";
+import { Check, Shield, Sparkles } from "lucide-react";
 import ShieldProEarlyAccessButton from "@/components/billing/ShieldProEarlyAccessButton";
 
 const FREE_INCLUDED_AGENT_MINUTES = 10_000;
@@ -27,32 +26,26 @@ export default function ProPage() {
   const monthlyShieldPrice = nodeProtectionPrice + usagePrice;
 
   return (
-    <main className="fp-pro-page">
-      <header className="fp-pro-hero">
-        <div className="fp-pro-eyebrow"><Sparkles size={14} /> FAULTPLANE SHIELD™ PRO <span>EARLY ACCESS</span></div>
-        <h1>More protection,<br /><em>without a payment wall.</em></h1>
-        <p>FaultPlane Free Core stays active for every signed-up user. Shield™ Pro is an early-access design partner preview, free during the YC Winter 2027 beta.</p>
-        <div className="fp-pro-hero-actions">
-          <a href="#plans" className="fp-pro-primary">Explore plans <ArrowRight size={16} /></a>
-          <Link href="/dashboard" className="fp-pro-secondary">Back to dashboard</Link>
-        </div>
-        <div className="fp-pro-proof-row">
-          <span><Shield size={14} /> Local Go daemon telemetry</span>
-          <span>Free Core · 1/1 Node · Apache-2.0</span>
-          <span>No payment details required</span>
-        </div>
-      </header>
-
-      <section className="fp-pro-plans" aria-labelledby="fp-usage-estimator-title">
-        <div className="fp-pro-section-heading">
-          <div>
-            <div className="fp-pro-kicker">HYBRID USAGE + NODE REVENUE MODEL</div>
-            <h2 id="fp-usage-estimator-title">Agent Continuity &amp; Usage Estimator</h2>
-            <p>Model monthly node protection and checkpointed agent-minute usage with transparent tiers.</p>
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 text-slate-900 dark:text-slate-100">
+      <section
+        aria-labelledby="fp-usage-estimator-title"
+        className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mb-6">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-blue-700 dark:text-blue-300">
+            <Sparkles size={14} aria-hidden="true" />
+            HYBRID USAGE + GPU NODE ESTIMATOR
           </div>
+          <h1 id="fp-usage-estimator-title" className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+            Transparent monthly pricing
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+            Adjust protected GPU nodes and agent runtime to estimate Shield™ Pro pricing and illustrative compute savings.
+          </p>
         </div>
-        <div className="fp-pro-feature-layout">
-          <article className="fp-pro-feature-copy">
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-xl border border-zinc-200 p-5 dark:border-slate-800">
             <label htmlFor="fp-pro-nodes" className="block text-sm font-semibold">
               Active GPU Nodes: <output htmlFor="fp-pro-nodes">{activeNodes}</output>
             </label>
@@ -66,12 +59,12 @@ export default function ProPage() {
               onChange={(event) => setActiveNodes(Number(event.target.value))}
               className="mt-3 w-full accent-blue-600"
             />
-            <div className="mt-1 flex justify-between text-xs text-slate-500">
+            <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>1 node</span><span>50 nodes</span>
             </div>
 
             <label htmlFor="fp-pro-agent-minutes" className="mt-6 block text-sm font-semibold">
-              Agent Runtime Minutes / Month:{" "}
+              Agent-Minutes / Month:{" "}
               <output htmlFor="fp-pro-agent-minutes">{agentMinutes.toLocaleString("en-US")}</output>
             </label>
             <input
@@ -84,76 +77,71 @@ export default function ProPage() {
               onChange={(event) => setAgentMinutes(Number(event.target.value))}
               className="mt-3 w-full accent-blue-600"
             />
-            <div className="mt-1 flex justify-between text-xs text-slate-500">
+            <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>10,000 min</span><span>1,000,000 min</span>
             </div>
-            <p className="fp-pro-small-note">
-              Free Core includes 1 local node and the first 10,000 checkpointed agent-minutes each month.
+            <p className="mt-5 border-t border-zinc-200 pt-4 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              First 10,000 checkpointed agent-minutes each month are included with Free Core.
             </p>
-          </article>
+          </div>
 
-          <article className="fp-pro-feature-card" aria-live="polite">
-            <div className="fp-pro-card-top"><span><Shield size={14} /> MONTHLY ESTIMATE</span></div>
-            <h3>Cluster protection + usage</h3>
-            <ul>
-              <li><Check size={14} /> Node protection: {formatCurrency(SHIELD_PRO_BASE_PRICE)} base + {formatCurrency(activeNodes * SHIELD_PRO_NODE_PRICE)} for {activeNodes} nodes</li>
-              <li><Check size={14} /> Extra usage: {extraAgentMinutes.toLocaleString("en-US")} min × $0.004 = {formatCurrency(usagePrice)}</li>
+          <div className="rounded-xl border border-zinc-200 p-5 dark:border-slate-800" aria-live="polite">
+            <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-blue-700 dark:text-blue-300">
+              <Shield size={14} aria-hidden="true" />
+              MONTHLY ESTIMATE
+            </div>
+            <h2 className="mt-4 text-lg font-semibold">Cluster protection + usage</h2>
+            <ul className="mt-4 grid gap-3 text-sm text-slate-600 dark:text-slate-300">
+              <li className="flex items-start gap-2">
+                <Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                <span>Node protection: {formatCurrency(SHIELD_PRO_BASE_PRICE)} base + {formatCurrency(activeNodes * SHIELD_PRO_NODE_PRICE)} for {activeNodes} nodes</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                <span>Extra usage: {extraAgentMinutes.toLocaleString("en-US")} min × $0.004 = {formatCurrency(usagePrice)}</span>
+              </li>
             </ul>
-            <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <div className="text-xs text-slate-500">Estimated Shield™ Pro monthly total</div>
-              <strong className="mt-1 block text-3xl font-bold">{formatCurrency(monthlyShieldPrice)}<span className="text-sm font-normal">/mo</span></strong>
+
+            <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">Estimated Shield™ Pro monthly total</div>
+              <strong className="mt-1 block text-3xl font-bold">
+                {formatCurrency(monthlyShieldPrice)}<span className="text-sm font-normal">/mo</span>
+              </strong>
             </div>
             <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/60">
               <div className="text-xs font-semibold text-blue-700 dark:text-blue-300">Estimated compute waste avoided</div>
               <strong className="mt-1 block text-xl">
                 {formatCurrency(monthlyShieldPrice * 3)}–{formatCurrency(monthlyShieldPrice * 5)}
               </strong>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
                 Illustrative 3×–5× retry-savings model applied to estimated protection spend; not a guaranteed outcome.
               </p>
             </div>
-          </article>
+          </div>
         </div>
       </section>
 
-      <section id="plans" className="fp-pro-plans">
-        <div className="fp-pro-section-heading">
-          <div>
-            <div className="fp-pro-kicker">AVAILABLE TO EVERY SIGNED-UP USER</div>
-            <h2>Free Core is ready now. Shield™ Pro is in preview.</h2>
-            <p>Use the core runtime today; request design-partner access to preview upcoming safeguards.</p>
-          </div>
+      <section
+        aria-labelledby="fp-pro-access-title"
+        className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-blue-700 dark:text-blue-300">
+          <Sparkles size={14} aria-hidden="true" />
+          DESIGN PARTNER PREVIEW
         </div>
-        <div className="fp-plan-grid fp-plan-grid-two">
-          <article className="fp-plan-card">
-            <div className="fp-plan-label">FREE CORE · APACHE-2.0</div>
-            <h3>FaultPlane Free Core</h3>
-            <div className="fp-plan-price">$0<small>/mo</small></div>
-            <p className="fp-plan-desc">An active, open-source runtime for every signed-up user with one node included.</p>
-            <ul>
-              <li><Check size={14} /> 1 local node · no payment required</li>
-              <li><Check size={14} /> First 10,000 checkpointed agent-minutes/mo included</li>
-              <li><Check size={14} /> Core checkpointing</li>
-              <li><Check size={14} /> Runtime API keys</li>
-              <li><Check size={14} /> Community support</li>
-            </ul>
-            <Link className="fp-plan-outline" href="/dashboard">Continue with Free Core <ArrowRight size={14} /></Link>
-          </article>
-
-          <article className="fp-plan-card featured">
-            <div className="fp-plan-ribbon">DESIGN PARTNER PREVIEW</div>
-            <div className="fp-plan-label">FREE DURING YC WINTER 2027 BETA</div>
-            <h3>FaultPlane Shield™ Pro</h3>
-            <p className="fp-plan-desc">$299/mo + $29/node + $0.004 per extra agent-minute. Free during the early-access beta.</p>
-            <ul>
-              <li><Check size={14} /> eBPF/XDP kernel guard preview</li>
-              <li><Check size={14} /> Spend-control preview</li>
-              <li><Check size={14} /> Multi-node failover preview</li>
-              <li><Check size={14} /> Direct design-partner feedback</li>
-            </ul>
-            <ShieldProEarlyAccessButton className="fp-plan-cta fp-early-access-button" />
-          </article>
-        </div>
+        <h2 id="fp-pro-access-title" className="mt-3 text-2xl font-bold tracking-tight">
+          FaultPlane Shield™ Pro
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          Preview advanced runtime safeguards and help shape the next phase of FaultPlane.
+        </p>
+        <ul className="mt-5 grid gap-3 text-sm text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+          <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /> eBPF/XDP kernel guard preview</li>
+          <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /> Spend-control preview</li>
+          <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /> Multi-node failover preview</li>
+          <li className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /> Direct design-partner feedback</li>
+        </ul>
+        <ShieldProEarlyAccessButton className="mt-6 inline-flex fp-early-access-button" />
       </section>
     </main>
   );

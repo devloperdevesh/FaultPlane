@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Use the app's persisted theme toggle instead of the operating-system theme. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -12,11 +15,9 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #ededed;
 }
 
 body {
@@ -32,6 +33,19 @@ body {
 
 * {
   box-sizing: border-box;
+}
+
+:where(article, section, [class*="card"], [class*="panel"]) {
+  min-width: 0;
+}
+
+:where(article, section, [class*="card"], [class*="panel"]) > * {
+  min-width: 0;
+}
+
+:where(h1, h2, h3, h4, p, li, a, button, label, strong, small, span, code, td, th) {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 ::-webkit-scrollbar {
@@ -3057,6 +3071,12 @@ textarea:disabled {
   margin-top:auto;
 }
 .fp-early-access-button {
+  display:flex;
+  width:100%;
+  max-width:100%;
+  align-items:center;
+  justify-content:center;
+  padding:0 16px;
   min-height:42px;
   border:1px solid #1557B0;
   border-radius:999px;
@@ -3065,6 +3085,8 @@ textarea:disabled {
   font-size:12px;
   font-weight:750;
   cursor:pointer;
+  line-height:1.35;
+  text-align:center;
 }
 .fp-early-access-button:hover:not(:disabled) {
   background:#1557B0;
